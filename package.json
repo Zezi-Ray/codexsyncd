@@ -1,0 +1,20 @@
+{
+  "name": "codex-auth-syncd",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Periodic Codex auth selector using CodexBar managed login states.",
+  "bin": {
+    "codex-auth-syncd": "./src/cli.mjs"
+  },
+  "scripts": {
+    "sync:dry": "node src/cli.mjs sync --dry-run",
+    "sync": "node src/cli.mjs sync --apply",
+    "install-agent": "node src/cli.mjs install-agent",
+    "uninstall-agent": "node src/cli.mjs uninstall-agent",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

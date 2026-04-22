@@ -1,54 +1,93 @@
 # codex-auth-syncd
 
-Local helper for selecting a Codex login state from CodexBar's managed Codex homes before future Codex launches.
+Native Rust CLI for selecting a Codex login state from CodexBar's managed Codex homes before future Codex launches.
 
 It does not patch Codex, run a proxy, or hot-swap accounts inside a running Codex TUI. It only updates `~/.codex/auth.json`, so it affects the next Codex process that reads that file.
 
-## Current Behavior
+## Build
 
-- Reads CodexBar account metadata from:
-  - `~/Library/Application Support/CodexBar/managed-codex-accounts.json`
-  - `~/Library/Application Support/CodexBar/managed-codex-homes/<UUID>/auth.json`
-- Skips expired tokens.
-- Optionally reads per-account usage from a JSON file.
-- If no usage file is provided, falls back to the freshest valid CodexBar auth state.
-- Skips switching while a `codex` process is running unless explicitly allowed.
-- Replaces `~/.codex/auth.json` atomically and writes a backup first.
+```bash
+cargo build --release
+```
+
+The release binary is:
+
+```bash
+./target/release/codex-auth-syncd
+```
+
+You can either run that path directly or install it into Cargo's bin directory:
+
+```bash
+cargo install --path .
+```
 
 ## Commands
 
 Dry run:
 
 ```bash
-npm run sync:dry
+./target/release/codex-auth-syncd sync --dry-run
 ```
 
 Apply once:
 
 ```bash
-npm run sync
+./target/release/codex-auth-syncd sync --apply
 ```
 
 Install a LaunchAgent that runs every 5 minutes:
 
 ```bash
-npm run install-agent
+./target/release/codex-auth-syncd install-agent
 ```
 
 Remove the LaunchAgent:
 
 ```bash
-npm run uninstall-agent
+./target/release/codex-auth-syncd uninstall-agent
 ```
+
+## Sync Options
+
+```bash
+./target/release/codex-auth-syncd sync \
+  [--dry-run|--apply] \
+  [--usage-file file] \
+  [--json] \
+  [--allow-while-codex-running] \
+  [--accounts path] \
+  [--target path] \
+  [--min-token-minutes n]
+```
+
+Defaults:
+
+- Accounts file: `~/Library/Application Support/CodexBar/managed-codex-accounts.json`
+- Target auth file: `~/.codex/auth.json`
+- State file: `~/.codex/codex-auth-syncd/state.json`
+- Minimum token lifetime: 15 minutes
+- LaunchAgent interval: 300 seconds
+
+## Behavior
+
+- Reads CodexBar account metadata and each managed home's `auth.json`.
+- Skips expired tokens and tokens expiring within `--min-token-minutes`.
+- Optionally reads usage from a JSON file.
+- Sorts candidates by highest `remaining5h`, highest `remaining7d`, freshest CodexBar update time, then email.
+- If no usage file is provided, falls back to the freshest valid CodexBar auth state.
+- Skips switching while a `codex` process is running unless `--allow-while-codex-running` is set.
+- `--dry-run` does not modify the target auth file and does not write state.
+- `--apply` backs up the target auth to `<target>.bak.codex-auth-syncd`, atomically replaces it, tries to set permissions to `0600`, and writes state.
 
 ## Usage File
 
-CodexBar stores valid account homes locally, but this project does not yet depend on a stable local per-account quota cache. If you have a usage source, provide it as JSON:
+CodexBar stores valid account homes locally, but this project does not depend on a stable local per-account quota cache. If you have a usage source, provide it as JSON:
 
 ```json
 {
   "accounts": {
-    "qiiqiriweoo@example.com": {
+    "user-a@example.com": {
       "remaining5h": 97,
       "remaining7d": 100
     },
@@ -63,22 +102,28 @@ CodexBar stores valid account homes locally, but this project does not yet depen
 Run with:
 
 ```bash
-node src/cli.mjs sync --apply --usage-file /path/to/usage.json
+./target/release/codex-auth-syncd sync --apply --usage-file /path/to/usage.json
 ```
 
-Selection order:
+## LaunchAgent
 
-1. Highest `remaining5h`
-2. Highest `remaining7d`
-3. Freshest CodexBar account update time
-4. Email as stable tie-breaker
+`install-agent` writes and loads `~/Library/LaunchAgents/com.ray.codex-auth-syncd.plist`.
+
+The generated plist runs:
+
+```bash
+codex-auth-syncd sync --apply
+```
+
+It uses the release binary at `target/release/codex-auth-syncd` when present, otherwise the current executable path. Logs are written to:
+
+```text
+~/Library/Logs/com.ray.codex-auth-syncd/stdout.log
+~/Library/Logs/com.ray.codex-auth-syncd/stderr.log
+```
 
 ## Safety
 
-Default LaunchAgent behavior uses:
+The default LaunchAgent behavior skips switching if a `codex` process is already running. This keeps the disk login state from changing under an active TUI.
 
-```bash
-node src/cli.mjs sync --apply
-```
-
-It skips switching if a `codex` process is already running. This keeps the disk login state from changing under an active TUI.
+`--help` and subcommand `--help` only print usage and do not install, uninstall, or switch auth files.

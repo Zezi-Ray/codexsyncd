@@ -6,3 +6,4 @@ coverage/
 .env
 usage.json
 usage.local.json
+/target/

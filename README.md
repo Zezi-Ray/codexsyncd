@@ -16,48 +16,50 @@ The release binary is:
 ./target/release/codex-auth-syncd
 ```
 
-You can either run that path directly or install it into Cargo's bin directory:
+Install it as a user-level CLI command:
 
 ```bash
-cargo install --path .
+cargo install --path . --root ~/.local --locked --offline --force
 ```
+
+This writes `codex-auth-syncd` to `~/.local/bin`, which is expected to be in `PATH`.
 
 ## Commands
 
 Dry run:
 
 ```bash
-./target/release/codex-auth-syncd sync --dry-run
+codex-auth-syncd sync --dry-run
 ```
 
 Apply once:
 
 ```bash
-./target/release/codex-auth-syncd sync --apply
+codex-auth-syncd sync --apply
 ```
 
 Show current status without changing auth, state, or LaunchAgents:
 
 ```bash
-./target/release/codex-auth-syncd status
+codex-auth-syncd status
 ```
 
 Install a LaunchAgent that runs every 5 minutes:
 
 ```bash
-./target/release/codex-auth-syncd install-agent
+codex-auth-syncd install-agent
 ```
 
 Remove the LaunchAgent:
 
 ```bash
-./target/release/codex-auth-syncd uninstall-agent
+codex-auth-syncd uninstall-agent
 ```
 
 ## Sync Options
 
 ```bash
-./target/release/codex-auth-syncd sync \
+codex-auth-syncd sync \
   [--dry-run|--apply] \
   [--usage-file file] \
   [--json] \
@@ -78,7 +80,7 @@ Defaults:
 ## Status Options
 
 ```bash
-./target/release/codex-auth-syncd status \
+codex-auth-syncd status \
   [--json] \
   [--usage-file file] \
   [--accounts path] \
@@ -121,7 +123,7 @@ CodexBar stores valid account homes locally, but this project does not depend on
 Run with:
 
 ```bash
-./target/release/codex-auth-syncd sync --apply --usage-file /path/to/usage.json
+codex-auth-syncd sync --apply --usage-file /path/to/usage.json
 ```
 
 ## LaunchAgent

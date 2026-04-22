@@ -21,6 +21,7 @@ pub struct SyncOptions {
     pub state_path: Option<PathBuf>,
     pub min_token_ms: i64,
     pub now_ms: Option<i64>,
+    pub codex_running_override: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -92,7 +93,11 @@ pub fn sync_once(options: SyncOptions) -> Result<SyncResult> {
         return Ok(result);
     };
 
-    if has_running_codex_process()? && !options.allow_while_codex_running {
+    let codex_running = match options.codex_running_override {
+        Some(value) => value,
+        None => has_running_codex_process()?,
+    };
+    if codex_running && !options.allow_while_codex_running {
         result.skipped = true;
         result.reason = Some("codex-process-running".to_string());
         maybe_persist_state(&state_path, &result)?;
@@ -145,7 +150,7 @@ fn maybe_persist_state(state_path: &Path, result: &SyncResult) -> Result<()> {
     write_json(state_path, &state)
 }
 
-fn summarize_account(account: &CodexBarAccount) -> AccountSummary {
+pub(crate) fn summarize_account(account: &CodexBarAccount) -> AccountSummary {
     AccountSummary {
         email: account.email.clone(),
         account_id: account.account_id.clone(),

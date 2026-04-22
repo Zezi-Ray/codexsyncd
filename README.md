@@ -36,6 +36,12 @@ Apply once:
 ./target/release/codex-auth-syncd sync --apply
 ```
 
+Show current status without changing auth, state, or LaunchAgents:
+
+```bash
+./target/release/codex-auth-syncd status
+```
+
 Install a LaunchAgent that runs every 5 minutes:
 
 ```bash
@@ -68,6 +74,19 @@ Defaults:
 - State file: `~/.codex/codex-auth-syncd/state.json`
 - Minimum token lifetime: 15 minutes
 - LaunchAgent interval: 300 seconds
+
+## Status Options
+
+```bash
+./target/release/codex-auth-syncd status \
+  [--json] \
+  [--usage-file file] \
+  [--accounts path] \
+  [--target path] \
+  [--min-token-minutes n]
+```
+
+`status` is read-only. It reports the target auth path, current target account id, selected candidate, total accounts, valid candidate count, whether Codex is running, whether the default LaunchAgent plist exists, and usage source.
 
 ## Behavior
 

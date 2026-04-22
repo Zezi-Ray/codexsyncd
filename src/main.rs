@@ -3,6 +3,7 @@ mod codexbar;
 mod launch_agent;
 mod processes;
 mod selector;
+mod status;
 mod sync;
 mod usage;
 
@@ -20,6 +21,7 @@ struct Cli {
 #[derive(Subcommand, Debug)]
 enum Command {
     Sync(SyncArgs),
+    Status(StatusArgs),
     InstallAgent(InstallAgentArgs),
     UninstallAgent(UninstallAgentArgs),
 }
@@ -46,6 +48,28 @@ struct SyncArgs {
     state: Option<PathBuf>,
     #[arg(long, hide = true)]
     now_ms: Option<i64>,
+    #[arg(long, hide = true)]
+    codex_running: Option<bool>,
+}
+
+#[derive(Args, Debug, Clone)]
+struct StatusArgs {
+    #[arg(long)]
+    json: bool,
+    #[arg(long)]
+    usage_file: Option<PathBuf>,
+    #[arg(long)]
+    accounts: Option<PathBuf>,
+    #[arg(long)]
+    target: Option<PathBuf>,
+    #[arg(long, default_value_t = 15)]
+    min_token_minutes: i64,
+    #[arg(long, hide = true)]
+    now_ms: Option<i64>,
+    #[arg(long, hide = true)]
+    plist: Option<PathBuf>,
+    #[arg(long, hide = true)]
+    codex_running: Option<bool>,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -92,6 +116,7 @@ fn run() -> Result<i32> {
                 state_path: args.state,
                 min_token_ms: args.min_token_minutes.max(0).saturating_mul(60_000),
                 now_ms: args.now_ms,
+                codex_running_override: args.codex_running,
             };
             let result = sync::sync_once(options)?;
             print_result(&result, args.json)?;
@@ -100,6 +125,20 @@ fn run() -> Result<i32> {
             } else {
                 1
             })
+        }
+        Command::Status(args) => {
+            let options = status::StatusOptions {
+                usage_file: args.usage_file,
+                accounts_path: args.accounts,
+                target_auth_path: args.target,
+                min_token_ms: args.min_token_minutes.max(0).saturating_mul(60_000),
+                now_ms: args.now_ms,
+                plist_path: args.plist,
+                codex_running_override: args.codex_running,
+            };
+            let result = status::status_once(options)?;
+            print_status(&result, args.json)?;
+            Ok(0)
         }
         Command::InstallAgent(args) => {
             let plist_path = launch_agent::install_launch_agent(launch_agent::InstallOptions {
@@ -136,6 +175,7 @@ impl Default for SyncArgs {
             min_token_minutes: 15,
             state: None,
             now_ms: None,
+            codex_running: None,
         }
     }
 }
@@ -167,6 +207,48 @@ fn print_result(result: &sync::SyncResult, as_json: bool) -> Result<()> {
     println!("reason: {}", result.reason.as_deref().unwrap_or("unknown"));
     println!("switched: {}", result.switched);
     println!("dryRun: {}", result.dry_run);
+    println!("usageSource: {}", result.usage_source);
+    Ok(())
+}
+
+fn print_status(result: &status::StatusResult, as_json: bool) -> Result<()> {
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(result)?);
+        return Ok(());
+    }
+
+    let selected = result
+        .selected
+        .as_ref()
+        .map(|account| {
+            let suffix = account
+                .account_id
+                .as_deref()
+                .map(|id| id.chars().rev().take(6).collect::<String>())
+                .map(|s| s.chars().rev().collect::<String>())
+                .unwrap_or_default();
+            format!(
+                "{} ({suffix})",
+                account.email.as_deref().unwrap_or("unknown")
+            )
+        })
+        .unwrap_or_else(|| "none".to_string());
+
+    println!("targetAuthPath: {}", result.target_auth_path.display());
+    println!(
+        "currentTargetAccountId: {}",
+        result
+            .current_target_account_id
+            .as_deref()
+            .unwrap_or("none")
+    );
+    println!("selected: {selected}");
+    println!(
+        "accounts: {}/{} valid",
+        result.valid_candidates_count, result.accounts_count
+    );
+    println!("codexRunning: {}", result.codex_running);
+    println!("launchAgentInstalled: {}", result.launch_agent_installed);
     println!("usageSource: {}", result.usage_source);
     Ok(())
 }

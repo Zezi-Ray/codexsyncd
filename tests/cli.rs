@@ -62,6 +62,8 @@ fn dry_run_selects_best_usage_account_without_writing_target_or_state() {
             state.to_str().unwrap(),
             "--usage-file",
             usage.to_str().unwrap(),
+            "--codex-running",
+            "false",
         ])
         .assert()
         .success()
@@ -95,6 +97,8 @@ fn apply_backs_up_replaces_target_sets_0600_and_writes_state() {
             target.to_str().unwrap(),
             "--state",
             state.to_str().unwrap(),
+            "--codex-running",
+            "false",
         ])
         .assert()
         .success()
@@ -142,6 +146,8 @@ fn expired_and_soon_expiring_tokens_are_skipped() {
             "15",
             "--now-ms",
             "1776816000000",
+            "--codex-running",
+            "false",
         ])
         .assert()
         .success()
@@ -176,6 +182,91 @@ fn install_agent_writes_release_binary_program_arguments() {
     assert!(contents.contains("<integer>42</integer>"));
     assert!(contents.contains("stdout.log"));
     assert!(contents.contains("stderr.log"));
+}
+
+#[test]
+fn status_json_reports_read_only_state() {
+    let fixture = Fixture::new();
+    let accounts = fixture.accounts_path();
+    let target = fixture.root.path().join("target-auth.json");
+    let usage = fixture.root.path().join("usage.json");
+    let plist = fixture.root.path().join("com.ray.codex-auth-syncd.plist");
+    let backup = target.with_file_name("target-auth.json.bak.codex-auth-syncd");
+
+    fixture.add_account("old@example.test", "acct-old", 1, 4_102_444_800);
+    fixture.add_account("best@example.test", "acct-best", 2, 4_102_444_800);
+    fixture.add_account("soon@example.test", "acct-soon", 3, 1_776_816_060);
+    fixture.write_accounts();
+    fs::write(&target, auth_json("acct-current", 4_102_444_800)).unwrap();
+    let before_target = fs::read(&target).unwrap();
+    fs::write(&plist, "plist marker").unwrap();
+    fs::write(
+        &usage,
+        serde_json::to_vec_pretty(&json!({
+            "accounts": {
+                "old@example.test": { "remaining5h": 80, "remaining7d": 99 },
+                "best@example.test": { "remaining5h": 99, "remaining7d": 1 }
+            }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let output = cmd()
+        .args([
+            "status",
+            "--json",
+            "--accounts",
+            accounts.to_str().unwrap(),
+            "--target",
+            target.to_str().unwrap(),
+            "--usage-file",
+            usage.to_str().unwrap(),
+            "--min-token-minutes",
+            "15",
+            "--now-ms",
+            "1776816000000",
+            "--plist",
+            plist.to_str().unwrap(),
+            "--codex-running",
+            "false",
+        ])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+
+    let status: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    assert_eq!(
+        status["targetAuthPath"].as_str(),
+        Some(target.to_string_lossy().as_ref())
+    );
+    assert_eq!(status["currentTargetAccountId"], "acct-current");
+    assert_eq!(status["selected"]["email"], "best@example.test");
+    assert_eq!(status["accountsCount"], 3);
+    assert_eq!(status["validCandidatesCount"], 2);
+    assert!(status["codexRunning"].is_boolean());
+    assert_eq!(status["launchAgentInstalled"], true);
+    assert_eq!(status["usageSource"], "file");
+    assert_eq!(fs::read(&target).unwrap(), before_target);
+    assert!(!backup.exists());
+}
+
+#[test]
+fn status_help_prints_usage_without_side_effects() {
+    let temp = TempDir::new().unwrap();
+    let plist = temp.path().join("com.ray.codex-auth-syncd.plist");
+
+    cmd()
+        .args(["status", "--help", "--plist", plist.to_str().unwrap()])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Usage:"))
+        .stdout(predicate::str::contains("status"))
+        .stderr(predicate::str::is_empty());
+
+    assert!(!plist.exists());
 }
 
 fn cmd() -> Command {

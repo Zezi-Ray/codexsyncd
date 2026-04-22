@@ -45,7 +45,7 @@ pub fn install_launch_agent(options: InstallOptions) -> Result<PathBuf> {
     .with_context(|| format!("failed to write {}", plist_path.display()))?;
 
     if !options.skip_launchctl {
-        bootout(&plist_path).ok();
+        bootout().ok();
         bootstrap(&plist_path)?;
         kickstart()?;
     }
@@ -57,7 +57,7 @@ pub fn uninstall_launch_agent(options: UninstallOptions) -> Result<PathBuf> {
     let plist_path = options.plist_path.unwrap_or_else(default_plist_path);
     if plist_path.exists() {
         if !options.skip_launchctl {
-            bootout(&plist_path).ok();
+            bootout().ok();
         }
         fs::remove_file(&plist_path)
             .with_context(|| format!("failed to remove {}", plist_path.display()))?;
@@ -113,39 +113,51 @@ fn resolve_program_path() -> Result<PathBuf> {
     }
 }
 
-fn bootout(plist_path: &Path) -> Result<()> {
-    run_launchctl([
-        "bootout".to_string(),
-        gui_domain(),
-        plist_path.display().to_string(),
-    ])
+fn bootout() -> Result<()> {
+    run_launchctl(
+        "bootout",
+        ["bootout".to_string(), format!("{}/{}", gui_domain(), LABEL)],
+    )
 }
 
 fn bootstrap(plist_path: &Path) -> Result<()> {
-    run_launchctl([
-        "bootstrap".to_string(),
-        gui_domain(),
-        plist_path.display().to_string(),
-    ])
+    run_launchctl(
+        "bootstrap",
+        [
+            "bootstrap".to_string(),
+            gui_domain(),
+            plist_path.display().to_string(),
+        ],
+    )
 }
 
 fn kickstart() -> Result<()> {
-    run_launchctl([
-        "kickstart".to_string(),
-        "-k".to_string(),
-        format!("{}/{}", gui_domain(), LABEL),
-    ])
+    run_launchctl(
+        "kickstart",
+        [
+            "kickstart".to_string(),
+            "-k".to_string(),
+            format!("{}/{}", gui_domain(), LABEL),
+        ],
+    )
 }
 
-fn run_launchctl<const N: usize>(args: [String; N]) -> Result<()> {
-    let status = Command::new("launchctl")
+fn run_launchctl<const N: usize>(action: &str, args: [String; N]) -> Result<()> {
+    let output = Command::new("launchctl")
         .args(args)
-        .status()
+        .output()
         .context("failed to run launchctl")?;
-    if status.success() {
+    if output.status.success() {
         Ok(())
     } else {
-        anyhow::bail!("launchctl exited with status {status}");
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        if stderr.is_empty() {
+            anyhow::bail!("launchctl {action} exited with status {}", output.status);
+        }
+        anyhow::bail!(
+            "launchctl {action} exited with status {}: {stderr}",
+            output.status
+        );
     }
 }
 

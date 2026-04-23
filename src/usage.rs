@@ -241,21 +241,45 @@ fn copy_string_field(source: &Value, target: &mut Map<String, Value>, key: &str)
 }
 
 pub fn usage_from_wham_json(value: &Value) -> Result<Usage> {
-    let primary = value.pointer("/rate_limit/primary_window/used_percent");
+    let primary = value.pointer("/rate_limit/primary_window");
     if primary.is_none() {
         anyhow::bail!("WHAM usage JSON missing primary_window used_percent");
     }
+    let secondary = value.pointer("/rate_limit/secondary_window");
+    let mut usage = Usage {
+        remaining5h: None,
+        remaining7d: None,
+    };
 
-    Ok(Usage {
-        remaining5h: used_percent_to_remaining(primary),
-        remaining7d: used_percent_to_remaining(
-            value.pointer("/rate_limit/secondary_window/used_percent"),
-        ),
-    })
+    apply_window_usage(&mut usage, primary, WindowFallback::Primary);
+    apply_window_usage(&mut usage, secondary, WindowFallback::Secondary);
+    Ok(usage)
 }
 
 fn used_percent_to_remaining(value: Option<&Value>) -> Option<f64> {
     normalize_percent(value).map(|used| (100.0 - used).clamp(0.0, 100.0))
+}
+
+enum WindowFallback {
+    Primary,
+    Secondary,
+}
+
+fn apply_window_usage(usage: &mut Usage, window: Option<&Value>, fallback: WindowFallback) {
+    let Some(window) = window.and_then(Value::as_object) else {
+        return;
+    };
+    let remaining = used_percent_to_remaining(window.get("used_percent"));
+    let window_seconds = window.get("limit_window_seconds").and_then(Value::as_i64);
+
+    match window_seconds {
+        Some(18_000) => usage.remaining5h = remaining,
+        Some(604_800) => usage.remaining7d = remaining,
+        _ => match fallback {
+            WindowFallback::Primary => usage.remaining5h = remaining,
+            WindowFallback::Secondary => usage.remaining7d = remaining,
+        },
+    }
 }
 
 fn insert_account_usage(map: &mut UsageMap, account: &CodexBarAccount, usage: Usage) {
@@ -334,5 +358,23 @@ mod tests {
 
         assert_eq!(usage.remaining5h, Some(80.0));
         assert_eq!(usage.remaining7d, None);
+    }
+
+    #[test]
+    fn maps_free_primary_week_window_to_7d_remaining() {
+        let usage = usage_from_wham_json(&json!({
+            "plan_type": "free",
+            "rate_limit": {
+                "primary_window": {
+                    "limit_window_seconds": 604800,
+                    "used_percent": 25
+                },
+                "secondary_window": null
+            }
+        }))
+        .unwrap();
+
+        assert_eq!(usage.remaining5h, None);
+        assert_eq!(usage.remaining7d, Some(75.0));
     }
 }

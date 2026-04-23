@@ -21,8 +21,8 @@ struct Cli {
 enum Command {
     Sync(SyncArgs),
     Status(StatusArgs),
-    InstallAgent(InstallAgentArgs),
-    UninstallAgent(UninstallAgentArgs),
+    Install(InstallArgs),
+    Uninstall(UninstallArgs),
 }
 
 #[derive(Args, Debug, Clone)]
@@ -62,7 +62,7 @@ struct StatusArgs {
 }
 
 #[derive(Args, Debug, Clone)]
-struct InstallAgentArgs {
+struct InstallArgs {
     #[arg(long, default_value_t = 300)]
     interval: u64,
     #[arg(long, hide = true)]
@@ -74,7 +74,7 @@ struct InstallAgentArgs {
 }
 
 #[derive(Args, Debug, Clone)]
-struct UninstallAgentArgs {
+struct UninstallArgs {
     #[arg(long, hide = true)]
     plist: Option<PathBuf>,
     #[arg(long, hide = true)]
@@ -124,7 +124,7 @@ fn run() -> Result<i32> {
             print_status(&result, args.json)?;
             Ok(0)
         }
-        Command::InstallAgent(args) => {
+        Command::Install(args) => {
             let plist_path = launch_agent::install_launch_agent(launch_agent::InstallOptions {
                 interval_seconds: args.interval,
                 plist_path: args.plist,
@@ -134,7 +134,7 @@ fn run() -> Result<i32> {
             println!("Installed LaunchAgent: {}", plist_path.display());
             Ok(0)
         }
-        Command::UninstallAgent(args) => {
+        Command::Uninstall(args) => {
             let plist_path =
                 launch_agent::uninstall_launch_agent(launch_agent::UninstallOptions {
                     plist_path: args.plist,
@@ -263,15 +263,20 @@ fn format_usage(usage: Option<usage::Usage>) -> String {
     let Some(usage) = usage else {
         return "5h=unknown 7d=unknown".to_string();
     };
-    format!(
-        "5h={} 7d={}",
-        format_percent(usage.remaining5h),
-        format_percent(usage.remaining7d)
-    )
+    let mut parts = Vec::new();
+    if let Some(remaining5h) = usage.remaining5h {
+        parts.push(format!("5h={}", format_percent(remaining5h)));
+    }
+    if let Some(remaining7d) = usage.remaining7d {
+        parts.push(format!("7d={}", format_percent(remaining7d)));
+    }
+    if parts.is_empty() {
+        "5h=unknown 7d=unknown".to_string()
+    } else {
+        parts.join(" ")
+    }
 }
 
-fn format_percent(value: Option<f64>) -> String {
-    value
-        .map(|number| format!("{number}"))
-        .unwrap_or_else(|| "unknown".to_string())
+fn format_percent(value: f64) -> String {
+    format!("{value}")
 }

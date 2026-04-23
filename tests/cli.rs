@@ -10,16 +10,11 @@ fn help_prints_usage_without_side_effects() {
     let plist_path = temp.path().join("agent.plist");
 
     cmd()
-        .args([
-            "install-agent",
-            "--help",
-            "--plist",
-            plist_path.to_str().unwrap(),
-        ])
+        .args(["install", "--help", "--plist", plist_path.to_str().unwrap()])
         .assert()
         .success()
         .stdout(predicate::str::contains("Usage:"))
-        .stdout(predicate::str::contains("install-agent"))
+        .stdout(predicate::str::contains("install"))
         .stderr(predicate::str::is_empty());
 
     assert!(!plist_path.exists());
@@ -155,14 +150,14 @@ fn expired_and_soon_expiring_tokens_are_skipped() {
 }
 
 #[test]
-fn install_agent_writes_release_binary_program_arguments() {
+fn install_writes_release_binary_program_arguments() {
     let temp = TempDir::new().unwrap();
     let plist = temp.path().join("com.ray.codex-auth-syncd.plist");
     let log_dir = temp.path().join("logs");
 
     cmd()
         .args([
-            "install-agent",
+            "install",
             "--interval",
             "42",
             "--plist",
@@ -182,6 +177,18 @@ fn install_agent_writes_release_binary_program_arguments() {
     assert!(contents.contains("<integer>42</integer>"));
     assert!(contents.contains("stdout.log"));
     assert!(contents.contains("stderr.log"));
+}
+
+#[test]
+fn root_help_shows_short_install_commands() {
+    cmd()
+        .args(["--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("install"))
+        .stdout(predicate::str::contains("uninstall"))
+        .stdout(predicate::str::contains("install-agent").not())
+        .stdout(predicate::str::contains("uninstall-agent").not());
 }
 
 #[test]
@@ -282,6 +289,43 @@ fn status_text_reports_selected_and_account_usages() {
         .stdout(predicate::str::contains(
             "best@example.test (t-best): 5h=99 7d=1",
         ));
+}
+
+#[test]
+fn status_text_omits_5h_when_only_weekly_usage_exists() {
+    let fixture = Fixture::new();
+    let accounts = fixture.accounts_path();
+    let target = fixture.root.path().join("target-auth.json");
+    let usage = json!({
+        "accounts": {
+            "free@example.test": {
+                "remaining5h": null,
+                "remaining7d": 75.0
+            }
+        }
+    })
+    .to_string();
+
+    fixture.add_account("free@example.test", "acct-free", 1, 4_102_444_800);
+    fixture.write_accounts();
+    fs::write(&target, auth_json("acct-current", 4_102_444_800)).unwrap();
+
+    cmd()
+        .env("CODEX_AUTH_SYNCD_USAGE_FIXTURE_JSON", usage)
+        .args([
+            "status",
+            "--accounts",
+            accounts.to_str().unwrap(),
+            "--target",
+            target.to_str().unwrap(),
+        ])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("selectedUsage: 7d=75"))
+        .stdout(predicate::str::contains(
+            "free@example.test (t-free): 7d=75",
+        ))
+        .stdout(predicate::str::contains("5h=unknown 7d=75").not());
 }
 
 #[test]

@@ -47,13 +47,13 @@ codex-auth-syncd status
 Install a LaunchAgent that runs every 5 minutes:
 
 ```bash
-codex-auth-syncd install-agent
+codex-auth-syncd install
 ```
 
 Remove the LaunchAgent:
 
 ```bash
-codex-auth-syncd uninstall-agent
+codex-auth-syncd uninstall
 ```
 
 ## Sync Options
@@ -101,7 +101,7 @@ codex-auth-syncd status \
 
 ## LaunchAgent
 
-`install-agent` writes and loads `~/Library/LaunchAgents/com.ray.codex-auth-syncd.plist`.
+`install` writes and loads `~/Library/LaunchAgents/com.ray.codex-auth-syncd.plist`.
 
 The generated plist runs:
 
@@ -117,7 +117,5 @@ It uses the release binary at `target/release/codex-auth-syncd` when present, ot
 ```
 
 ## Safety
-
-The default LaunchAgent behavior skips switching if a `codex` process is already running. This keeps the disk login state from changing under an active TUI.
 
 `--help` and subcommand `--help` only print usage and do not install, uninstall, or switch auth files.

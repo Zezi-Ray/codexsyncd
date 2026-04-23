@@ -1,4 +1,5 @@
 use crate::codexbar::home_dir;
+use crate::usage::UsageSource;
 use anyhow::{Context, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -9,6 +10,7 @@ pub const LABEL: &str = "com.ray.codex-auth-syncd";
 #[derive(Debug, Clone)]
 pub struct InstallOptions {
     pub interval_seconds: u64,
+    pub usage_source: UsageSource,
     pub plist_path: Option<PathBuf>,
     pub log_dir: Option<PathBuf>,
     pub skip_launchctl: bool,
@@ -40,7 +42,12 @@ pub fn install_launch_agent(options: InstallOptions) -> Result<PathBuf> {
         .with_context(|| format!("failed to create {}", log_dir.display()))?;
     fs::write(
         &plist_path,
-        build_launch_agent_plist(options.interval_seconds, &resolve_program_path()?, &log_dir),
+        build_launch_agent_plist(
+            options.interval_seconds,
+            options.usage_source,
+            &resolve_program_path()?,
+            &log_dir,
+        ),
     )
     .with_context(|| format!("failed to write {}", plist_path.display()))?;
 
@@ -67,6 +74,7 @@ pub fn uninstall_launch_agent(options: UninstallOptions) -> Result<PathBuf> {
 
 pub fn build_launch_agent_plist(
     interval_seconds: u64,
+    usage_source: UsageSource,
     program_path: &Path,
     log_dir: &Path,
 ) -> String {
@@ -82,6 +90,8 @@ pub fn build_launch_agent_plist(
     <string>{program}</string>
     <string>sync</string>
     <string>--apply</string>
+    <string>--usage-source</string>
+    <string>{usage_source}</string>
   </array>
   <key>StartInterval</key>
   <integer>{interval}</integer>
@@ -96,6 +106,7 @@ pub fn build_launch_agent_plist(
 "#,
         label = LABEL,
         program = xml_escape(&program_path.display().to_string()),
+        usage_source = usage_source,
         interval = interval_seconds,
         stdout = xml_escape(&log_dir.join("stdout.log").display().to_string()),
         stderr = xml_escape(&log_dir.join("stderr.log").display().to_string()),

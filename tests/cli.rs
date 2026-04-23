@@ -48,7 +48,7 @@ fn dry_run_selects_best_usage_account_without_writing_target_or_state() {
     .unwrap();
     fixture.write_accounts();
 
-    cmd()
+    let output = cmd()
         .args([
             "sync",
             "--dry-run",
@@ -68,7 +68,20 @@ fn dry_run_selects_best_usage_account_without_writing_target_or_state() {
         .assert()
         .success()
         .stdout(predicate::str::contains("\"reason\": \"dry-run\""))
-        .stdout(predicate::str::contains("best@example.test"));
+        .stdout(predicate::str::contains("best@example.test"))
+        .get_output()
+        .stdout
+        .clone();
+
+    let result: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    let best = result["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|account| account["email"] == "best@example.test")
+        .unwrap();
+    assert_eq!(best["usage"]["remaining5h"], 99.0);
+    assert_eq!(best["usage"]["remaining7d"], 10.0);
 
     assert!(!target.exists());
     assert!(!state.exists());
@@ -179,6 +192,8 @@ fn install_agent_writes_release_binary_program_arguments() {
     let contents = fs::read_to_string(plist).unwrap();
     assert!(contents.contains("<string>sync</string>"));
     assert!(contents.contains("<string>--apply</string>"));
+    assert!(contents.contains("<string>--usage-source</string>"));
+    assert!(contents.contains("<string>codexbar-oauth</string>"));
     assert!(contents.contains("<integer>42</integer>"));
     assert!(contents.contains("stdout.log"));
     assert!(contents.contains("stderr.log"));
@@ -222,6 +237,8 @@ fn status_json_reports_read_only_state() {
             target.to_str().unwrap(),
             "--usage-file",
             usage.to_str().unwrap(),
+            "--usage-source",
+            "file",
             "--min-token-minutes",
             "15",
             "--now-ms",
@@ -244,6 +261,8 @@ fn status_json_reports_read_only_state() {
     );
     assert_eq!(status["currentTargetAccountId"], "acct-current");
     assert_eq!(status["selected"]["email"], "best@example.test");
+    assert_eq!(status["selected"]["usage"]["remaining5h"], 99.0);
+    assert_eq!(status["selected"]["usage"]["remaining7d"], 1.0);
     assert_eq!(status["accountsCount"], 3);
     assert_eq!(status["validCandidatesCount"], 2);
     assert!(status["codexRunning"].is_boolean());

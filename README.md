@@ -1,4 +1,4 @@
-# codex-auth-syncd
+# codexsyncd
 
 Native Rust CLI for selecting a Codex login state from CodexBar's managed Codex homes before future Codex launches.
 
@@ -13,7 +13,7 @@ cargo build --release
 The release binary is:
 
 ```bash
-./target/release/codex-auth-syncd
+./target/release/codexsyncd
 ```
 
 Install it as a user-level CLI command:
@@ -22,44 +22,44 @@ Install it as a user-level CLI command:
 cargo install --path . --root ~/.local --locked --offline --force
 ```
 
-This writes `codex-auth-syncd` to `~/.local/bin`, which is expected to be in `PATH`.
+This writes `codexsyncd` to `~/.local/bin`, which is expected to be in `PATH`.
 
 ## Commands
 
 Dry run:
 
 ```bash
-codex-auth-syncd sync --dry-run
+codexsyncd sync --dry-run
 ```
 
 Apply once:
 
 ```bash
-codex-auth-syncd sync --apply
+codexsyncd sync --apply
 ```
 
 Show current status without changing auth, state, or LaunchAgents:
 
 ```bash
-codex-auth-syncd status
+codexsyncd status
 ```
 
 Install a LaunchAgent that runs every 5 minutes:
 
 ```bash
-codex-auth-syncd install
+codexsyncd install
 ```
 
 Remove the LaunchAgent:
 
 ```bash
-codex-auth-syncd uninstall
+codexsyncd uninstall
 ```
 
 ## Sync Options
 
 ```bash
-codex-auth-syncd sync \
+codexsyncd sync \
   [--dry-run|--apply] \
   [--json] \
   [--accounts path] \
@@ -71,14 +71,14 @@ Defaults:
 
 - Accounts file: `~/Library/Application Support/CodexBar/managed-codex-accounts.json`
 - Target auth file: `~/.codex/auth.json`
-- State file: `~/.codex/codex-auth-syncd/state.json`
+- State file: `~/.codex/codexsyncd/state.json`
 - Minimum token lifetime: 15 minutes
 - LaunchAgent interval: 1800 seconds
 
 ## Status Options
 
 ```bash
-codex-auth-syncd status \
+codexsyncd status \
   [--json] \
   [--accounts path] \
   [--target path] \
@@ -97,23 +97,23 @@ codex-auth-syncd status \
 - If an account's usage request fails, that account remains valid but has no usage score for the current run.
 - Switches the target auth file without checking whether a `codex` process is running.
 - `--dry-run` does not modify the target auth file and does not write state.
-- `--apply` backs up the target auth to `<target>.bak.codex-auth-syncd`, atomically replaces it, tries to set permissions to `0600`, and writes state.
+- `--apply` backs up the target auth to `<target>.bak.codexsyncd`, atomically replaces it, tries to set permissions to `0600`, and writes state.
 
 ## LaunchAgent
 
-`install` writes and loads `~/Library/LaunchAgents/com.ray.codex-auth-syncd.plist`.
+`install` writes and loads `~/Library/LaunchAgents/com.ray.codexsyncd.plist`.
 
 The generated plist runs:
 
 ```bash
-codex-auth-syncd sync --apply
+codexsyncd sync --apply
 ```
 
-It uses the release binary at `target/release/codex-auth-syncd` when present, otherwise the current executable path. Logs are written to:
+It uses the release binary at `target/release/codexsyncd` when present, otherwise the current executable path. Logs are written to:
 
 ```text
-~/Library/Logs/com.ray.codex-auth-syncd/stdout.log
-~/Library/Logs/com.ray.codex-auth-syncd/stderr.log
+~/Library/Logs/com.ray.codexsyncd/stdout.log
+~/Library/Logs/com.ray.codexsyncd/stderr.log
 ```
 
 ## Safety

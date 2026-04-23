@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const LABEL: &str = "com.ray.codex-auth-syncd";
+pub const LABEL: &str = "com.ray.codexsyncd";
 
 #[derive(Debug, Clone)]
 pub struct InstallOptions {
@@ -104,8 +104,7 @@ pub fn build_launch_agent_plist(
 
 fn resolve_program_path() -> Result<PathBuf> {
     let current = std::env::current_exe().context("failed to resolve current executable")?;
-    let release_path =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/release/codex-auth-syncd");
+    let release_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/release/codexsyncd");
     if release_path.exists() {
         Ok(release_path)
     } else {

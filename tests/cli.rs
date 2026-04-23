@@ -13,7 +13,9 @@ fn help_prints_usage_without_side_effects() {
         .args(["install", "--help", "--plist", plist_path.to_str().unwrap()])
         .assert()
         .success()
-        .stdout(predicate::str::contains("Usage:"))
+        .stdout(predicate::str::contains(
+            "Usage: codexsyncd install [OPTIONS]",
+        ))
         .stdout(predicate::str::contains("install"))
         .stderr(predicate::str::is_empty());
 
@@ -103,7 +105,7 @@ fn apply_backs_up_replaces_target_sets_0600_and_writes_state() {
         serde_json::from_slice(&fs::read(&target).unwrap()).unwrap();
     assert_eq!(target_json["tokens"]["account_id"], "acct-fresh");
     assert!(target
-        .with_file_name("target-auth.json.bak.codex-auth-syncd")
+        .with_file_name("target-auth.json.bak.codexsyncd")
         .exists());
     assert!(state.exists());
 
@@ -152,7 +154,7 @@ fn expired_and_soon_expiring_tokens_are_skipped() {
 #[test]
 fn install_writes_release_binary_program_arguments() {
     let temp = TempDir::new().unwrap();
-    let plist = temp.path().join("com.ray.codex-auth-syncd.plist");
+    let plist = temp.path().join("com.ray.codexsyncd.plist");
     let log_dir = temp.path().join("logs");
 
     cmd()
@@ -185,6 +187,7 @@ fn root_help_shows_short_install_commands() {
         .args(["--help"])
         .assert()
         .success()
+        .stdout(predicate::str::contains("Usage: codexsyncd [COMMAND]"))
         .stdout(predicate::str::contains("install"))
         .stdout(predicate::str::contains("uninstall"))
         .stdout(predicate::str::contains("install-agent").not())
@@ -196,8 +199,8 @@ fn status_json_reports_read_only_state() {
     let fixture = Fixture::new();
     let accounts = fixture.accounts_path();
     let target = fixture.root.path().join("target-auth.json");
-    let plist = fixture.root.path().join("com.ray.codex-auth-syncd.plist");
-    let backup = target.with_file_name("target-auth.json.bak.codex-auth-syncd");
+    let plist = fixture.root.path().join("com.ray.codexsyncd.plist");
+    let backup = target.with_file_name("target-auth.json.bak.codexsyncd");
     let usage = usage_fixture(&[
         ("old@example.test", 80.0, Some(99.0)),
         ("best@example.test", 99.0, Some(1.0)),
@@ -331,13 +334,15 @@ fn status_text_omits_5h_when_only_weekly_usage_exists() {
 #[test]
 fn status_help_prints_usage_without_side_effects() {
     let temp = TempDir::new().unwrap();
-    let plist = temp.path().join("com.ray.codex-auth-syncd.plist");
+    let plist = temp.path().join("com.ray.codexsyncd.plist");
 
     cmd()
         .args(["status", "--help", "--plist", plist.to_str().unwrap()])
         .assert()
         .success()
-        .stdout(predicate::str::contains("Usage:"))
+        .stdout(predicate::str::contains(
+            "Usage: codexsyncd status [OPTIONS]",
+        ))
         .stdout(predicate::str::contains("status"))
         .stderr(predicate::str::is_empty());
 
@@ -350,14 +355,14 @@ fn sync_help_hides_running_process_override() {
         .args(["sync", "--help"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("Usage:"))
+        .stdout(predicate::str::contains("Usage: codexsyncd sync [OPTIONS]"))
         .stdout(predicate::str::contains("--apply"))
         .stdout(predicate::str::contains("--allow-while-codex-running").not())
         .stdout(predicate::str::contains("--codex-running").not());
 }
 
 fn cmd() -> Command {
-    Command::cargo_bin("codex-auth-syncd").unwrap()
+    Command::cargo_bin("codexsyncd").unwrap()
 }
 
 struct Fixture {

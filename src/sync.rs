@@ -52,7 +52,7 @@ pub fn default_target_auth_path() -> PathBuf {
 }
 
 pub fn default_state_path() -> PathBuf {
-    home_dir().join(".codex/codex-auth-syncd/state.json")
+    home_dir().join(".codex/codexsyncd/state.json")
 }
 
 pub fn sync_once(options: SyncOptions) -> Result<SyncResult> {
@@ -111,10 +111,7 @@ pub fn sync_once(options: SyncOptions) -> Result<SyncResult> {
         return Ok(result);
     }
 
-    let backup_path = PathBuf::from(format!(
-        "{}.bak.codex-auth-syncd",
-        target_auth_path.display()
-    ));
+    let backup_path = PathBuf::from(format!("{}.bak.codexsyncd", target_auth_path.display()));
     backup_file_if_present(&target_auth_path, &backup_path)?;
     atomic_copy_file(&selected.auth_path, &target_auth_path)?;
     result.switched = true;

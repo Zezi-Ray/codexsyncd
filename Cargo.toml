@@ -1,11 +1,11 @@
 [package]
-name = "codex-auth-syncd"
+name = "codexsyncd"
 version = "0.1.0"
 edition = "2021"
 description = "Periodic Codex auth selector using CodexBar managed login states."
 
 [[bin]]
-name = "codex-auth-syncd"
+name = "codexsyncd"
 path = "src/main.rs"
 
 [dependencies]

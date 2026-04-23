@@ -142,7 +142,7 @@ pub fn temp_path_for(path: &Path) -> PathBuf {
         .and_then(|name| name.to_str())
         .unwrap_or("auth.json");
     path.with_file_name(format!(
-        ".{file_name}.codex-auth-syncd.{}.tmp",
+        ".{file_name}.codexsyncd.{}.tmp",
         std::process::id()
     ))
 }

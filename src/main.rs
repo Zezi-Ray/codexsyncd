@@ -11,7 +11,7 @@ use clap::{Args, Parser, Subcommand};
 use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
-#[command(name = "codex-auth-syncd", version, about)]
+#[command(name = "codexsyncd", version, about)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,

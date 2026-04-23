@@ -59,6 +59,8 @@ struct StatusArgs {
     now_ms: Option<i64>,
     #[arg(long, hide = true)]
     plist: Option<PathBuf>,
+    #[arg(long, hide = true)]
+    state: Option<PathBuf>,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -119,6 +121,7 @@ fn run() -> Result<i32> {
                 min_token_ms: args.min_token_minutes.max(0).saturating_mul(60_000),
                 now_ms: args.now_ms,
                 plist_path: args.plist,
+                state_path: args.state,
             };
             let result = status::status_once(options)?;
             print_status(&result, args.json)?;
@@ -224,6 +227,10 @@ fn print_status(result: &status::StatusResult, as_json: bool) -> Result<()> {
             .unwrap_or("none")
     );
     println!("current: {}", format_current_account(result));
+    println!(
+        "nextApplyAt: {}",
+        result.next_apply_at.as_deref().unwrap_or("unknown")
+    );
     println!("selected: {selected}");
     if let Some(account) = result.selected.as_ref() {
         println!("selectedUsage: {}", format_usage(account.usage));

@@ -198,6 +198,7 @@ Example status output:
 ```text
 currentTargetAccountId: acct-def456
 current: free@example.test (def456)
+nextApplyAt: 2026-04-23T10:30:00+00:00
 selected: example@plus.test (abc123)
 selectedUsage: 5h=92 7d=78
 accountUsages:
@@ -206,6 +207,8 @@ accountUsages:
 ```
 
 If a usage request fails for one account, that account is still considered valid if its token is otherwise valid, but it will not get a usage score for that run.
+
+`nextApplyAt` is estimated from the installed LaunchAgent's `StartInterval` plus the last successful `sync --apply` timestamp in `~/.codex/codexsyncd/state.json`. It is `unknown` when the LaunchAgent is not installed or no previous apply state exists.
 
 ## Selection Behavior
 

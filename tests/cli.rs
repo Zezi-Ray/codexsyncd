@@ -200,6 +200,7 @@ fn status_json_reports_read_only_state() {
     let accounts = fixture.accounts_path();
     let target = fixture.root.path().join("target-auth.json");
     let plist = fixture.root.path().join("com.ray.codexsyncd.plist");
+    let state = fixture.root.path().join("state.json");
     let backup = target.with_file_name("target-auth.json.bak.codexsyncd");
     let usage = usage_fixture(&[
         ("old@example.test", 80.0, Some(99.0)),
@@ -213,7 +214,15 @@ fn status_json_reports_read_only_state() {
     fixture.write_accounts();
     fs::write(&target, auth_json("acct-old", 4_102_444_800)).unwrap();
     let before_target = fs::read(&target).unwrap();
-    fs::write(&plist, "plist marker").unwrap();
+    write_test_plist(&plist, 1800);
+    fs::write(
+        &state,
+        json!({
+            "updatedAt": "2026-04-23T10:00:00+00:00"
+        })
+        .to_string(),
+    )
+    .unwrap();
 
     let output = cmd()
         .env("CODEX_AUTH_SYNCD_USAGE_FIXTURE_JSON", usage)
@@ -230,6 +239,8 @@ fn status_json_reports_read_only_state() {
             "1776816000000",
             "--plist",
             plist.to_str().unwrap(),
+            "--state",
+            state.to_str().unwrap(),
         ])
         .assert()
         .success()
@@ -245,6 +256,7 @@ fn status_json_reports_read_only_state() {
     assert_eq!(status["currentTargetAccountId"], "acct-old");
     assert_eq!(status["current"]["email"], "old@example.test");
     assert_eq!(status["current"]["accountId"], "acct-old");
+    assert_eq!(status["nextApplyAt"], "2026-04-23T10:30:00+00:00");
     assert_eq!(status["selected"]["email"], "best@example.test");
     assert_eq!(status["selected"]["usage"]["remaining5h"], 99.0);
     assert_eq!(status["selected"]["usage"]["remaining7d"], 1.0);
@@ -262,6 +274,8 @@ fn status_text_reports_selected_and_account_usages() {
     let fixture = Fixture::new();
     let accounts = fixture.accounts_path();
     let target = fixture.root.path().join("target-auth.json");
+    let plist = fixture.root.path().join("com.ray.codexsyncd.plist");
+    let state = fixture.root.path().join("state.json");
     let usage = usage_fixture(&[
         ("old@example.test", 80.0, Some(99.0)),
         ("best@example.test", 99.0, Some(1.0)),
@@ -271,6 +285,15 @@ fn status_text_reports_selected_and_account_usages() {
     fixture.add_account("best@example.test", "acct-best", 2, 4_102_444_800);
     fixture.write_accounts();
     fs::write(&target, auth_json("acct-old", 4_102_444_800)).unwrap();
+    write_test_plist(&plist, 1800);
+    fs::write(
+        &state,
+        json!({
+            "updatedAt": "2026-04-23T10:00:00+00:00"
+        })
+        .to_string(),
+    )
+    .unwrap();
 
     cmd()
         .env("CODEX_AUTH_SYNCD_USAGE_FIXTURE_JSON", usage)
@@ -280,11 +303,18 @@ fn status_text_reports_selected_and_account_usages() {
             accounts.to_str().unwrap(),
             "--target",
             target.to_str().unwrap(),
+            "--plist",
+            plist.to_str().unwrap(),
+            "--state",
+            state.to_str().unwrap(),
         ])
         .assert()
         .success()
         .stdout(predicate::str::contains(
             "current: old@example.test (ct-old)",
+        ))
+        .stdout(predicate::str::contains(
+            "nextApplyAt: 2026-04-23T10:30:00+00:00",
         ))
         .stdout(predicate::str::contains(
             "selected: best@example.test (t-best)",
@@ -418,6 +448,25 @@ fn auth_json(account_id: &str, exp: i64) -> Vec<u8> {
         }
     }))
     .unwrap()
+}
+
+fn write_test_plist(path: &std::path::Path, interval_seconds: u64) {
+    fs::write(
+        path,
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.ray.codexsyncd</string>
+  <key>StartInterval</key>
+  <integer>{interval_seconds}</integer>
+</dict>
+</plist>
+"#
+        ),
+    )
+    .unwrap();
 }
 
 fn fake_jwt(account_id: &str, exp: i64) -> String {

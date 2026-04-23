@@ -73,7 +73,7 @@ Defaults:
 - Target auth file: `~/.codex/auth.json`
 - State file: `~/.codex/codex-auth-syncd/state.json`
 - Minimum token lifetime: 15 minutes
-- LaunchAgent interval: 300 seconds
+- LaunchAgent interval: 1800 seconds
 
 ## Status Options
 

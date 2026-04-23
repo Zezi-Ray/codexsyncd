@@ -63,7 +63,7 @@ struct StatusArgs {
 
 #[derive(Args, Debug, Clone)]
 struct InstallArgs {
-    #[arg(long, default_value_t = 300)]
+    #[arg(long, default_value_t = 1800)]
     interval: u64,
     #[arg(long, hide = true)]
     plist: Option<PathBuf>,

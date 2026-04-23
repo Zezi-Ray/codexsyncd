@@ -4,6 +4,8 @@
 
 It does not patch Codex, run a proxy, or hot-swap an already running Codex TUI. It only changes the auth file on disk, so the main effect is on the next Codex process that reads that file.
 
+It also does not require the CodexBar app process to stay running. After CodexBar has created the local managed account files, `codexsyncd` reads those files directly and refreshes usage with the stored OAuth state, so you can rotate accounts without keeping CodexBar open just for background polling.
+
 ## What It Does
 
 - Reads CodexBar's managed account list.
@@ -13,10 +15,11 @@ It does not patch Codex, run a proxy, or hot-swap an already running Codex TUI. 
 - Chooses the best candidate by:
   1. highest `remaining5h`
   2. highest `remaining7d`
-  3. freshest CodexBar update time
+  3. newest CodexBar account record timestamp
   4. stable email/account ordering
 - Writes the selected auth state to `~/.codex/auth.json`.
 - Optionally installs a LaunchAgent that periodically runs `sync --apply`.
+- Does not depend on a running CodexBar process; CodexBar is only needed to create and maintain the local managed login states.
 
 ## Requirements
 
@@ -25,38 +28,6 @@ It does not patch Codex, run a proxy, or hot-swap an already running Codex TUI. 
 - CodexBar managed accounts file present at:
   `~/Library/Application Support/CodexBar/managed-codex-accounts.json`
 - `~/.local/bin` in `PATH` if you want to run the installed binary directly
-
-## Quick Start
-
-Check current state:
-
-```bash
-codexsyncd status
-```
-
-Preview which account would be selected:
-
-```bash
-codexsyncd sync --dry-run
-```
-
-Apply the selection once:
-
-```bash
-codexsyncd sync --apply
-```
-
-Install the periodic LaunchAgent:
-
-```bash
-codexsyncd install
-```
-
-Remove the LaunchAgent:
-
-```bash
-codexsyncd uninstall
-```
 
 ## Installation
 
@@ -113,77 +84,25 @@ cargo build --release
 install -m 755 ./target/release/codexsyncd ~/.local/bin/codexsyncd
 ```
 
-## Commands
+## Usage
 
-Show current status:
+| Command | Description |
+| --- | --- |
+| `codexsyncd status` | Show current account, selected account, usage, and next scheduled apply time. |
+| `codexsyncd status --json` | Print status as JSON. |
+| `codexsyncd sync --dry-run` | Preview the account that would be selected. |
+| `codexsyncd sync --apply` | Replace `~/.codex/auth.json` with the selected account. |
+| `codexsyncd install` | Install the LaunchAgent. Default interval: 30 minutes. |
+| `codexsyncd install --interval 3600` | Install the LaunchAgent with a custom interval in seconds. |
+| `codexsyncd uninstall` | Remove the LaunchAgent. |
 
-```bash
-codexsyncd status
-```
-
-JSON status output:
-
-```bash
-codexsyncd status --json
-```
-
-Dry-run selection:
+Common options:
 
 ```bash
-codexsyncd sync --dry-run
-```
-
-Apply selection:
-
-```bash
-codexsyncd sync --apply
-```
-
-Install LaunchAgent with the default 30 minute interval:
-
-```bash
-codexsyncd install
-```
-
-Install LaunchAgent with a custom interval:
-
-```bash
-codexsyncd install --interval 60
-```
-
-Remove LaunchAgent:
-
-```bash
-codexsyncd uninstall
-```
-
-## Command Options
-
-`sync`:
-
-```bash
-codexsyncd sync \
-  [--dry-run|--apply] \
-  [--json] \
-  [--accounts path] \
-  [--target path] \
-  [--min-token-minutes n]
-```
-
-`status`:
-
-```bash
-codexsyncd status \
-  [--json] \
-  [--accounts path] \
-  [--target path] \
-  [--min-token-minutes n]
-```
-
-`install`:
-
-```bash
-codexsyncd install [--interval seconds]
+--json                 output JSON where supported
+--accounts <path>      override CodexBar accounts file
+--target <path>        override target auth.json
+--min-token-minutes n  skip tokens expiring soon
 ```
 
 ## Usage Interpretation
@@ -238,36 +157,6 @@ When `sync --apply` writes a new target auth file, it also creates a backup:
 ```
 
 Temporary atomic-write files use the `.codexsyncd.*.tmp` suffix.
-
-## LaunchAgent
-
-`codexsyncd install` writes and loads the LaunchAgent:
-
-```text
-~/Library/LaunchAgents/com.ray.codexsyncd.plist
-```
-
-The installed agent runs:
-
-```bash
-codexsyncd sync --apply
-```
-
-Default interval:
-
-```text
-1800 seconds
-```
-
-That is every 30 minutes.
-
-When available, the LaunchAgent prefers the release binary at:
-
-```bash
-target/release/codexsyncd
-```
-
-Otherwise it uses the current executable path.
 
 ## GitHub Actions
 

@@ -3,6 +3,12 @@ name = "codexsyncd"
 version = "0.1.0"
 edition = "2021"
 description = "Periodic Codex auth selector using CodexBar managed login states."
+license = "Apache-2.0"
+repository = "https://github.com/Zezi-Ray/codexsyncd"
+homepage = "https://github.com/Zezi-Ray/codexsyncd"
+readme = "README.md"
+keywords = ["codex", "codexbar", "macos", "cli"]
+categories = ["command-line-utilities"]
 
 [[bin]]
 name = "codexsyncd"

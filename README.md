@@ -311,3 +311,7 @@ rm -rf ~/Library/Logs/com.ray.codex-auth-syncd
 
 - `status` is read-only.
 - `--help` and subcommand `--help` only print usage; they do not install, uninstall, or switch auth files.
+
+## License
+
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).

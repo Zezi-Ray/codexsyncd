@@ -181,25 +181,6 @@ The release workflow will:
 3. generate `checksums.txt`
 4. create or update the GitHub Release with `gh release create` / `gh release upload`
 
-## Migration From `codex-auth-syncd`
-
-This project was renamed from `codex-auth-syncd` to `codexsyncd`.
-
-Current names:
-
-- binary: `codexsyncd`
-- LaunchAgent label: `com.ray.codexsyncd`
-- state dir suffix: `codexsyncd`
-- backup suffix: `.bak.codexsyncd`
-
-If you still have artifacts from the old name, remove them manually:
-
-```bash
-rm -f ~/.local/bin/codex-auth-syncd
-rm -f ~/Library/LaunchAgents/com.ray.codex-auth-syncd.plist
-rm -rf ~/Library/Logs/com.ray.codex-auth-syncd
-```
-
 ## Notes
 
 - `status` is read-only.

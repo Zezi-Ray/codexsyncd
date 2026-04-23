@@ -9,20 +9,13 @@ permissions:
   contents: write
 
 jobs:
-  build-macos:
-    name: build-${{ matrix.target }}
-    runs-on: ${{ matrix.runner }}
+  build-macos-arm:
+    name: build-aarch64-apple-darwin
+    runs-on: macos-14
 
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-14
-            target: aarch64-apple-darwin
-            asset_name: codexsyncd-aarch64-apple-darwin.tar.gz
-          - runner: macos-15-intel
-            target: x86_64-apple-darwin
-            asset_name: codexsyncd-x86_64-apple-darwin.tar.gz
+    env:
+      TARGET: aarch64-apple-darwin
+      ASSET_NAME: codexsyncd-aarch64-apple-darwin.tar.gz
 
     steps:
       - name: Checkout
@@ -31,28 +24,28 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ env.TARGET }}
 
       - name: Build release binary
-        run: cargo build --release --locked --target "${{ matrix.target }}"
+        run: cargo build --release --locked --target "${{ env.TARGET }}"
 
       - name: Package asset
         run: |
           mkdir -p dist
-          cp "target/${{ matrix.target }}/release/codexsyncd" ./codexsyncd
+          cp "target/${{ env.TARGET }}/release/codexsyncd" ./codexsyncd
           chmod +x ./codexsyncd
-          tar -czf "dist/${{ matrix.asset_name }}" codexsyncd
+          tar -czf "dist/${{ env.ASSET_NAME }}" codexsyncd
           rm -f ./codexsyncd
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: release-${{ matrix.target }}
-          path: dist/${{ matrix.asset_name }}
+          name: release-${{ env.TARGET }}
+          path: dist/${{ env.ASSET_NAME }}
 
   publish:
     name: publish-release
-    needs: build-macos
+    needs: build-macos-arm
     runs-on: ubuntu-latest
 
     steps:

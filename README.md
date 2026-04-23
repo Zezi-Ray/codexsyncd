@@ -62,29 +62,51 @@ codexsyncd uninstall
 
 Users do not need to clone the repository if you publish GitHub Releases.
 
-### Option 1: Download a prebuilt binary from GitHub Releases
+### Option 1: One-line installer for Apple Silicon macOS
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Zezi-Ray/codexsyncd/main/scripts/install.sh | bash
+```
+
+Install a specific version:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Zezi-Ray/codexsyncd/main/scripts/install.sh | VERSION=v0.1.0 bash
+```
+
+Custom install directory:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Zezi-Ray/codexsyncd/main/scripts/install.sh | INSTALL_DIR="$HOME/bin" bash
+```
+
+This installer currently supports Apple Silicon macOS only.
+
+### Option 2: Download a prebuilt binary from GitHub Releases
 
 Download the matching macOS asset from the Releases page, then install it into your `PATH`:
 
 ```bash
-chmod +x codexsyncd-*
-mv codexsyncd-* ~/.local/bin/codexsyncd
+curl -L -o codexsyncd-aarch64-apple-darwin.tar.gz \
+  https://github.com/Zezi-Ray/codexsyncd/releases/latest/download/codexsyncd-aarch64-apple-darwin.tar.gz
+tar -xzf codexsyncd-aarch64-apple-darwin.tar.gz
+chmod +x codexsyncd
+mv codexsyncd ~/.local/bin/codexsyncd
 ```
 
-Planned release assets:
+Published release asset:
 
 - `codexsyncd-aarch64-apple-darwin.tar.gz`
-- `codexsyncd-x86_64-apple-darwin.tar.gz`
 
-### Option 2: Install with Cargo from GitHub
+### Option 3: Install with Cargo from GitHub
 
 After the repository is public on GitHub:
 
 ```bash
-cargo install --git https://github.com/<owner>/codexsyncd.git
+cargo install --git https://github.com/Zezi-Ray/codexsyncd.git
 ```
 
-### Option 3: Build from source locally
+### Option 4: Build from source locally
 
 ```bash
 cargo build --release
@@ -250,7 +272,7 @@ This repository includes two GitHub Actions workflows:
 - `ci.yml`
   Runs `cargo fmt -- --check` and `cargo test` on pushes and pull requests.
 - `release.yml`
-  On `v*` tags, builds macOS binaries for both Apple Silicon and Intel, then publishes a GitHub Release with `gh`.
+  On `v*` tags, builds the Apple Silicon macOS binary and publishes a GitHub Release with `gh`.
 
 Release publishing flow:
 
@@ -262,8 +284,8 @@ git push origin v0.1.0
 The release workflow will:
 
 1. build `codexsyncd` on `macos-14` for `aarch64-apple-darwin`
-2. build `codexsyncd` on `macos-15-intel` for `x86_64-apple-darwin`
-3. package the binaries as `.tar.gz`
+2. package the binary as `.tar.gz`
+3. generate `checksums.txt`
 4. create or update the GitHub Release with `gh release create` / `gh release upload`
 
 ## Migration From `codex-auth-syncd`

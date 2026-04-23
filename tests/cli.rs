@@ -257,6 +257,47 @@ fn status_json_reports_read_only_state() {
 }
 
 #[test]
+fn status_text_reports_selected_and_account_usages() {
+    let fixture = Fixture::new();
+    let accounts = fixture.accounts_path();
+    let target = fixture.root.path().join("target-auth.json");
+    let usage = usage_fixture(&[
+        ("old@example.test", 80.0, Some(99.0)),
+        ("best@example.test", 99.0, Some(1.0)),
+    ]);
+
+    fixture.add_account("old@example.test", "acct-old", 1, 4_102_444_800);
+    fixture.add_account("best@example.test", "acct-best", 2, 4_102_444_800);
+    fixture.write_accounts();
+    fs::write(&target, auth_json("acct-current", 4_102_444_800)).unwrap();
+
+    cmd()
+        .env("CODEX_AUTH_SYNCD_USAGE_FIXTURE_JSON", usage)
+        .args([
+            "status",
+            "--accounts",
+            accounts.to_str().unwrap(),
+            "--target",
+            target.to_str().unwrap(),
+            "--codex-running",
+            "false",
+        ])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "selected: best@example.test (t-best)",
+        ))
+        .stdout(predicate::str::contains("selectedUsage: 5h=99 7d=1"))
+        .stdout(predicate::str::contains("accountUsages:"))
+        .stdout(predicate::str::contains(
+            "old@example.test (ct-old): 5h=80 7d=99",
+        ))
+        .stdout(predicate::str::contains(
+            "best@example.test (t-best): 5h=99 7d=1",
+        ));
+}
+
+#[test]
 fn status_help_prints_usage_without_side_effects() {
     let temp = TempDir::new().unwrap();
     let plist = temp.path().join("com.ray.codex-auth-syncd.plist");

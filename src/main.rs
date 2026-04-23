@@ -236,12 +236,55 @@ fn print_status(result: &status::StatusResult, as_json: bool) -> Result<()> {
             .unwrap_or("none")
     );
     println!("selected: {selected}");
+    if let Some(account) = result.selected.as_ref() {
+        println!("selectedUsage: {}", format_usage(account.usage));
+    }
     println!(
         "accounts: {}/{} valid",
         result.valid_candidates_count, result.accounts_count
     );
+    if !result.accounts.is_empty() {
+        println!("accountUsages:");
+        for account in &result.accounts {
+            println!(
+                "  {}: {}",
+                format_account_label(account),
+                format_usage(account.usage)
+            );
+        }
+    }
     println!("codexRunning: {}", result.codex_running);
     println!("launchAgentInstalled: {}", result.launch_agent_installed);
     println!("usageSource: {}", result.usage_source);
     Ok(())
+}
+
+fn format_account_label(account: &sync::AccountSummary) -> String {
+    let suffix = account
+        .account_id
+        .as_deref()
+        .map(|id| id.chars().rev().take(6).collect::<String>())
+        .map(|s| s.chars().rev().collect::<String>())
+        .unwrap_or_default();
+    format!(
+        "{} ({suffix})",
+        account.email.as_deref().unwrap_or("unknown")
+    )
+}
+
+fn format_usage(usage: Option<usage::Usage>) -> String {
+    let Some(usage) = usage else {
+        return "5h=unknown 7d=unknown".to_string();
+    };
+    format!(
+        "5h={} 7d={}",
+        format_percent(usage.remaining5h),
+        format_percent(usage.remaining7d)
+    )
+}
+
+fn format_percent(value: Option<f64>) -> String {
+    value
+        .map(|number| format!("{number}"))
+        .unwrap_or_else(|| "unknown".to_string())
 }

@@ -62,7 +62,6 @@ codex-auth-syncd uninstall-agent
 codex-auth-syncd sync \
   [--dry-run|--apply] \
   [--json] \
-  [--allow-while-codex-running] \
   [--accounts path] \
   [--target path] \
   [--min-token-minutes n]
@@ -86,7 +85,7 @@ codex-auth-syncd status \
   [--min-token-minutes n]
 ```
 
-`status` is read-only. It reports the target auth path, current target account id, selected candidate, total accounts, valid candidate count, whether Codex is running, whether the default LaunchAgent plist exists, and usage source.
+`status` is read-only. It reports the target auth path, current target account id, selected candidate, total accounts, valid candidate count, whether the default LaunchAgent plist exists, and usage source.
 
 ## Behavior
 
@@ -96,7 +95,7 @@ codex-auth-syncd status \
 - Refreshes Codex OAuth tokens when they are close to expiry or the usage endpoint reports `token_expired`.
 - Sorts candidates by highest `remaining5h`, highest `remaining7d`, freshest CodexBar update time, then email.
 - If an account's usage request fails, that account remains valid but has no usage score for the current run.
-- Skips switching while a `codex` process is running unless `--allow-while-codex-running` is set.
+- Switches the target auth file without checking whether a `codex` process is running.
 - `--dry-run` does not modify the target auth file and does not write state.
 - `--apply` backs up the target auth to `<target>.bak.codex-auth-syncd`, atomically replaces it, tries to set permissions to `0600`, and writes state.
 

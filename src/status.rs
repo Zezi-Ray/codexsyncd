@@ -1,7 +1,6 @@
 use crate::auth_json::{get_account_id, read_json};
 use crate::codexbar::{load_codexbar_accounts, CodexBarAccount};
 use crate::launch_agent::default_plist_path;
-use crate::processes::has_running_codex_process;
 use crate::selector::select_best_account;
 use crate::sync::{default_target_auth_path, summarize_account, AccountSummary};
 use crate::usage::{load_usage_map, usage_for_account, USAGE_SOURCE_NAME};
@@ -16,7 +15,6 @@ pub struct StatusOptions {
     pub min_token_ms: i64,
     pub now_ms: Option<i64>,
     pub plist_path: Option<PathBuf>,
-    pub codex_running_override: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -28,7 +26,6 @@ pub struct StatusResult {
     pub accounts: Vec<AccountSummary>,
     pub accounts_count: usize,
     pub valid_candidates_count: usize,
-    pub codex_running: bool,
     pub launch_agent_installed: bool,
     pub usage_source: String,
 }
@@ -49,10 +46,6 @@ pub fn status_once(options: StatusOptions) -> Result<StatusResult> {
         .ok()
         .and_then(|auth| get_account_id(&auth, None));
     let plist_path = options.plist_path.unwrap_or_else(default_plist_path);
-    let codex_running = match options.codex_running_override {
-        Some(value) => value,
-        None => has_running_codex_process()?,
-    };
 
     Ok(StatusResult {
         target_auth_path,
@@ -61,7 +54,6 @@ pub fn status_once(options: StatusOptions) -> Result<StatusResult> {
         accounts: accounts.iter().map(summarize_account).collect(),
         accounts_count: accounts.len(),
         valid_candidates_count: valid_candidates_count(&accounts, now_ms, options.min_token_ms),
-        codex_running,
         launch_agent_installed: plist_path.exists(),
         usage_source: USAGE_SOURCE_NAME.to_string(),
     })

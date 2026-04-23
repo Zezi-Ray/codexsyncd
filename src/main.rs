@@ -1,7 +1,6 @@
 mod auth_json;
 mod codexbar;
 mod launch_agent;
-mod processes;
 mod selector;
 mod status;
 mod sync;
@@ -35,8 +34,6 @@ struct SyncArgs {
     #[arg(long)]
     json: bool,
     #[arg(long)]
-    allow_while_codex_running: bool,
-    #[arg(long)]
     accounts: Option<PathBuf>,
     #[arg(long)]
     target: Option<PathBuf>,
@@ -46,8 +43,6 @@ struct SyncArgs {
     state: Option<PathBuf>,
     #[arg(long, hide = true)]
     now_ms: Option<i64>,
-    #[arg(long, hide = true)]
-    codex_running: Option<bool>,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -64,8 +59,6 @@ struct StatusArgs {
     now_ms: Option<i64>,
     #[arg(long, hide = true)]
     plist: Option<PathBuf>,
-    #[arg(long, hide = true)]
-    codex_running: Option<bool>,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -105,13 +98,11 @@ fn run() -> Result<i32> {
         Command::Sync(args) => {
             let options = sync::SyncOptions {
                 apply: args.apply,
-                allow_while_codex_running: args.allow_while_codex_running,
                 accounts_path: args.accounts,
                 target_auth_path: args.target,
                 state_path: args.state,
                 min_token_ms: args.min_token_minutes.max(0).saturating_mul(60_000),
                 now_ms: args.now_ms,
-                codex_running_override: args.codex_running,
             };
             let result = sync::sync_once(options)?;
             print_result(&result, args.json)?;
@@ -128,7 +119,6 @@ fn run() -> Result<i32> {
                 min_token_ms: args.min_token_minutes.max(0).saturating_mul(60_000),
                 now_ms: args.now_ms,
                 plist_path: args.plist,
-                codex_running_override: args.codex_running,
             };
             let result = status::status_once(options)?;
             print_status(&result, args.json)?;
@@ -162,13 +152,11 @@ impl Default for SyncArgs {
             apply: false,
             dry_run: true,
             json: false,
-            allow_while_codex_running: false,
             accounts: None,
             target: None,
             min_token_minutes: 15,
             state: None,
             now_ms: None,
-            codex_running: None,
         }
     }
 }
@@ -253,7 +241,6 @@ fn print_status(result: &status::StatusResult, as_json: bool) -> Result<()> {
             );
         }
     }
-    println!("codexRunning: {}", result.codex_running);
     println!("launchAgentInstalled: {}", result.launch_agent_installed);
     println!("usageSource: {}", result.usage_source);
     Ok(())

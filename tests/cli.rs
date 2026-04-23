@@ -46,15 +46,12 @@ fn dry_run_selects_best_usage_account_without_writing_target_or_state() {
             "sync",
             "--dry-run",
             "--json",
-            "--allow-while-codex-running",
             "--accounts",
             accounts.to_str().unwrap(),
             "--target",
             target.to_str().unwrap(),
             "--state",
             state.to_str().unwrap(),
-            "--codex-running",
-            "false",
         ])
         .assert()
         .success()
@@ -96,15 +93,12 @@ fn apply_backs_up_replaces_target_sets_0600_and_writes_state() {
             "sync",
             "--apply",
             "--json",
-            "--allow-while-codex-running",
             "--accounts",
             accounts.to_str().unwrap(),
             "--target",
             target.to_str().unwrap(),
             "--state",
             state.to_str().unwrap(),
-            "--codex-running",
-            "false",
         ])
         .assert()
         .success()
@@ -143,7 +137,6 @@ fn expired_and_soon_expiring_tokens_are_skipped() {
             "sync",
             "--dry-run",
             "--json",
-            "--allow-while-codex-running",
             "--accounts",
             fixture.accounts_path().to_str().unwrap(),
             "--target",
@@ -154,8 +147,6 @@ fn expired_and_soon_expiring_tokens_are_skipped() {
             "15",
             "--now-ms",
             "1776816000000",
-            "--codex-running",
-            "false",
         ])
         .assert()
         .success()
@@ -229,8 +220,6 @@ fn status_json_reports_read_only_state() {
             "1776816000000",
             "--plist",
             plist.to_str().unwrap(),
-            "--codex-running",
-            "false",
         ])
         .assert()
         .success()
@@ -249,7 +238,7 @@ fn status_json_reports_read_only_state() {
     assert_eq!(status["selected"]["usage"]["remaining7d"], 1.0);
     assert_eq!(status["accountsCount"], 3);
     assert_eq!(status["validCandidatesCount"], 2);
-    assert!(status["codexRunning"].is_boolean());
+    assert!(status.get("codexRunning").is_none());
     assert_eq!(status["launchAgentInstalled"], true);
     assert_eq!(status["usageSource"], "codexbar-oauth");
     assert_eq!(fs::read(&target).unwrap(), before_target);
@@ -279,8 +268,6 @@ fn status_text_reports_selected_and_account_usages() {
             accounts.to_str().unwrap(),
             "--target",
             target.to_str().unwrap(),
-            "--codex-running",
-            "false",
         ])
         .assert()
         .success()
@@ -311,6 +298,18 @@ fn status_help_prints_usage_without_side_effects() {
         .stderr(predicate::str::is_empty());
 
     assert!(!plist.exists());
+}
+
+#[test]
+fn sync_help_hides_running_process_override() {
+    cmd()
+        .args(["sync", "--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Usage:"))
+        .stdout(predicate::str::contains("--apply"))
+        .stdout(predicate::str::contains("--allow-while-codex-running").not())
+        .stdout(predicate::str::contains("--codex-running").not());
 }
 
 fn cmd() -> Command {

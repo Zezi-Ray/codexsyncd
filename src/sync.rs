@@ -2,7 +2,6 @@ use crate::auth_json::{
     atomic_copy_file, backup_file_if_present, get_account_id, read_json, write_json,
 };
 use crate::codexbar::{home_dir, load_codexbar_accounts, CodexBarAccount};
-use crate::processes::has_running_codex_process;
 use crate::selector::select_best_account;
 use crate::usage::{load_usage_map, usage_for_account, USAGE_SOURCE_NAME};
 use anyhow::Result;
@@ -14,13 +13,11 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone)]
 pub struct SyncOptions {
     pub apply: bool,
-    pub allow_while_codex_running: bool,
     pub accounts_path: Option<PathBuf>,
     pub target_auth_path: Option<PathBuf>,
     pub state_path: Option<PathBuf>,
     pub min_token_ms: i64,
     pub now_ms: Option<i64>,
-    pub codex_running_override: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -91,17 +88,6 @@ pub fn sync_once(options: SyncOptions) -> Result<SyncResult> {
         maybe_persist_state(&state_path, &result)?;
         return Ok(result);
     };
-
-    let codex_running = match options.codex_running_override {
-        Some(value) => value,
-        None => has_running_codex_process()?,
-    };
-    if codex_running && !options.allow_while_codex_running {
-        result.skipped = true;
-        result.reason = Some("codex-process-running".to_string());
-        maybe_persist_state(&state_path, &result)?;
-        return Ok(result);
-    }
 
     if dry_run {
         result.skipped = true;

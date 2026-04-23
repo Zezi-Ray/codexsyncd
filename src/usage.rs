@@ -1,19 +1,18 @@
 use crate::auth_json::{get_access_token, get_expires_at_ms, read_json, write_json};
 use crate::codexbar::CodexBarAccount;
 use anyhow::{Context, Result};
-use clap::ValueEnum;
 use reqwest::blocking::Client;
 use reqwest::{header, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::HashMap;
-use std::fmt;
 use std::path::Path;
 use std::time::Duration;
 
 const CODEXBAR_OAUTH_CLIENT_ID: &str = "app_EMoamEEZ73f0CkXaXp7hrannt";
 const DEFAULT_USAGE_URL: &str = "https://chatgpt.com/backend-api/wham/usage";
 const DEFAULT_TOKEN_URL: &str = "https://auth.openai.com/oauth/token";
+pub const USAGE_SOURCE_NAME: &str = "codexbar-oauth";
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -24,24 +23,6 @@ pub struct Usage {
 
 pub type UsageMap = HashMap<String, Usage>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-#[value(rename_all = "kebab-case")]
-pub enum UsageSource {
-    None,
-    File,
-    CodexbarOauth,
-}
-
-impl fmt::Display for UsageSource {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::None => "none",
-            Self::File => "file",
-            Self::CodexbarOauth => "codexbar-oauth",
-        })
-    }
-}
-
 #[derive(Debug, Clone)]
 pub struct UsageEndpoints {
     pub usage_url: String,
@@ -51,48 +32,28 @@ pub struct UsageEndpoints {
 impl Default for UsageEndpoints {
     fn default() -> Self {
         Self {
-            usage_url: DEFAULT_USAGE_URL.to_string(),
-            token_url: DEFAULT_TOKEN_URL.to_string(),
+            usage_url: std::env::var("CODEX_AUTH_SYNCD_USAGE_URL")
+                .unwrap_or_else(|_| DEFAULT_USAGE_URL.to_string()),
+            token_url: std::env::var("CODEX_AUTH_SYNCD_TOKEN_URL")
+                .unwrap_or_else(|_| DEFAULT_TOKEN_URL.to_string()),
         }
     }
 }
 
-pub fn resolve_usage_source(
-    usage_source: Option<UsageSource>,
-    usage_file: Option<&Path>,
-) -> UsageSource {
-    usage_source.unwrap_or_else(|| {
-        if usage_file.is_some() {
-            UsageSource::File
-        } else {
-            UsageSource::None
-        }
-    })
-}
-
 pub fn load_usage_map(
-    source: UsageSource,
-    usage_file: Option<&Path>,
     accounts: &[CodexBarAccount],
     now_ms: i64,
     min_token_ms: i64,
 ) -> Result<UsageMap> {
-    match source {
-        UsageSource::None => Ok(HashMap::new()),
-        UsageSource::File => load_usage_file_map(usage_file),
-        UsageSource::CodexbarOauth => load_codexbar_oauth_usage_map(accounts, now_ms, min_token_ms),
+    if let Ok(fixture) = std::env::var("CODEX_AUTH_SYNCD_USAGE_FIXTURE_JSON") {
+        return load_usage_fixture_map(&fixture);
     }
+    load_codexbar_oauth_usage_map(accounts, now_ms, min_token_ms)
 }
 
-pub fn load_usage_file_map(usage_file: Option<&Path>) -> Result<UsageMap> {
-    let Some(path) = usage_file else {
-        return Ok(HashMap::new());
-    };
-    if !path.exists() {
-        return Ok(HashMap::new());
-    }
-
-    let data = read_json(path)?;
+fn load_usage_fixture_map(fixture: &str) -> Result<UsageMap> {
+    let data: Value =
+        serde_json::from_str(fixture).context("failed to parse usage fixture JSON")?;
     let rows = data
         .get("accounts")
         .and_then(Value::as_object)

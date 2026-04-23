@@ -10,7 +10,6 @@ mod usage;
 use anyhow::Result;
 use clap::{Args, Parser, Subcommand};
 use std::path::PathBuf;
-use usage::{resolve_usage_source, UsageSource};
 
 #[derive(Parser, Debug)]
 #[command(name = "codex-auth-syncd", version, about)]
@@ -34,10 +33,6 @@ struct SyncArgs {
     #[arg(long, conflicts_with = "apply")]
     dry_run: bool,
     #[arg(long)]
-    usage_source: Option<UsageSource>,
-    #[arg(long)]
-    usage_file: Option<PathBuf>,
-    #[arg(long)]
     json: bool,
     #[arg(long)]
     allow_while_codex_running: bool,
@@ -60,10 +55,6 @@ struct StatusArgs {
     #[arg(long)]
     json: bool,
     #[arg(long)]
-    usage_source: Option<UsageSource>,
-    #[arg(long)]
-    usage_file: Option<PathBuf>,
-    #[arg(long)]
     accounts: Option<PathBuf>,
     #[arg(long)]
     target: Option<PathBuf>,
@@ -81,8 +72,6 @@ struct StatusArgs {
 struct InstallAgentArgs {
     #[arg(long, default_value_t = 300)]
     interval: u64,
-    #[arg(long, default_value_t = UsageSource::CodexbarOauth)]
-    usage_source: UsageSource,
     #[arg(long, hide = true)]
     plist: Option<PathBuf>,
     #[arg(long, hide = true)]
@@ -114,12 +103,9 @@ fn run() -> Result<i32> {
     let cli = Cli::parse();
     match cli.command.unwrap_or(Command::Sync(SyncArgs::default())) {
         Command::Sync(args) => {
-            let usage_source = resolve_usage_source(args.usage_source, args.usage_file.as_deref());
             let options = sync::SyncOptions {
                 apply: args.apply,
                 allow_while_codex_running: args.allow_while_codex_running,
-                usage_source,
-                usage_file: args.usage_file,
                 accounts_path: args.accounts,
                 target_auth_path: args.target,
                 state_path: args.state,
@@ -136,10 +122,7 @@ fn run() -> Result<i32> {
             })
         }
         Command::Status(args) => {
-            let usage_source = resolve_usage_source(args.usage_source, args.usage_file.as_deref());
             let options = status::StatusOptions {
-                usage_source,
-                usage_file: args.usage_file,
                 accounts_path: args.accounts,
                 target_auth_path: args.target,
                 min_token_ms: args.min_token_minutes.max(0).saturating_mul(60_000),
@@ -154,7 +137,6 @@ fn run() -> Result<i32> {
         Command::InstallAgent(args) => {
             let plist_path = launch_agent::install_launch_agent(launch_agent::InstallOptions {
                 interval_seconds: args.interval,
-                usage_source: args.usage_source,
                 plist_path: args.plist,
                 log_dir: args.log_dir,
                 skip_launchctl: args.skip_launchctl,
@@ -179,8 +161,6 @@ impl Default for SyncArgs {
         Self {
             apply: false,
             dry_run: true,
-            usage_file: None,
-            usage_source: None,
             json: false,
             allow_while_codex_running: false,
             accounts: None,

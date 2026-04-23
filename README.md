@@ -61,7 +61,6 @@ codex-auth-syncd uninstall-agent
 ```bash
 codex-auth-syncd sync \
   [--dry-run|--apply] \
-  [--usage-file file] \
   [--json] \
   [--allow-while-codex-running] \
   [--accounts path] \
@@ -82,7 +81,6 @@ Defaults:
 ```bash
 codex-auth-syncd status \
   [--json] \
-  [--usage-file file] \
   [--accounts path] \
   [--target path] \
   [--min-token-minutes n]
@@ -94,37 +92,13 @@ codex-auth-syncd status \
 
 - Reads CodexBar account metadata and each managed home's `auth.json`.
 - Skips expired tokens and tokens expiring within `--min-token-minutes`.
-- Optionally reads usage from a JSON file.
+- Fetches each managed account's live usage from ChatGPT's Codex usage endpoint using the account's Codex OAuth token.
+- Refreshes Codex OAuth tokens when they are close to expiry or the usage endpoint reports `token_expired`.
 - Sorts candidates by highest `remaining5h`, highest `remaining7d`, freshest CodexBar update time, then email.
-- If no usage file is provided, falls back to the freshest valid CodexBar auth state.
+- If an account's usage request fails, that account remains valid but has no usage score for the current run.
 - Skips switching while a `codex` process is running unless `--allow-while-codex-running` is set.
 - `--dry-run` does not modify the target auth file and does not write state.
 - `--apply` backs up the target auth to `<target>.bak.codex-auth-syncd`, atomically replaces it, tries to set permissions to `0600`, and writes state.
-
-## Usage File
-
-CodexBar stores valid account homes locally, but this project does not depend on a stable local per-account quota cache. If you have a usage source, provide it as JSON:
-
-```json
-{
-  "accounts": {
-    "user-a@example.com": {
-      "remaining5h": 97,
-      "remaining7d": 100
-    },
-    "00000000-0000-4000-8000-000000000001": {
-      "remaining5h": 50,
-      "remaining7d": 84
-    }
-  }
-}
-```
-
-Run with:
-
-```bash
-codex-auth-syncd sync --apply --usage-file /path/to/usage.json
-```
 
 ## LaunchAgent
 

@@ -31,24 +31,17 @@ fn dry_run_selects_best_usage_account_without_writing_target_or_state() {
     let accounts = fixture.accounts_path();
     let target = fixture.root.path().join("target-auth.json");
     let state = fixture.root.path().join("state.json");
-    let usage = fixture.root.path().join("usage.json");
+    let usage = usage_fixture(&[
+        ("old@example.test", 90.0, Some(90.0)),
+        ("best@example.test", 99.0, Some(10.0)),
+    ]);
 
     fixture.add_account("old@example.test", "acct-old", 1, 4_102_444_800);
     fixture.add_account("best@example.test", "acct-best", 2, 4_102_444_800);
-    fs::write(
-        &usage,
-        serde_json::to_vec_pretty(&json!({
-            "accounts": {
-                "old@example.test": { "remaining5h": 90, "remaining7d": 90 },
-                "best@example.test": { "remaining5h": 99, "remaining7d": 10 }
-            }
-        }))
-        .unwrap(),
-    )
-    .unwrap();
     fixture.write_accounts();
 
     let output = cmd()
+        .env("CODEX_AUTH_SYNCD_USAGE_FIXTURE_JSON", usage)
         .args([
             "sync",
             "--dry-run",
@@ -60,8 +53,6 @@ fn dry_run_selects_best_usage_account_without_writing_target_or_state() {
             target.to_str().unwrap(),
             "--state",
             state.to_str().unwrap(),
-            "--usage-file",
-            usage.to_str().unwrap(),
             "--codex-running",
             "false",
         ])
@@ -93,12 +84,14 @@ fn apply_backs_up_replaces_target_sets_0600_and_writes_state() {
     let accounts = fixture.accounts_path();
     let target = fixture.root.path().join("target-auth.json");
     let state = fixture.root.path().join("state.json");
+    let usage = usage_fixture(&[("fresh@example.test", 100.0, Some(100.0))]);
 
     fixture.add_account("fresh@example.test", "acct-fresh", 9, 4_102_444_800);
     fixture.write_accounts();
     fs::write(&target, auth_json("acct-current", 4_102_444_800)).unwrap();
 
     cmd()
+        .env("CODEX_AUTH_SYNCD_USAGE_FIXTURE_JSON", usage)
         .args([
             "sync",
             "--apply",
@@ -138,12 +131,14 @@ fn expired_and_soon_expiring_tokens_are_skipped() {
     let fixture = Fixture::new();
     let target = fixture.root.path().join("target-auth.json");
     let state = fixture.root.path().join("state.json");
+    let usage = usage_fixture(&[("later@example.test", 100.0, Some(100.0))]);
 
     fixture.add_account("soon@example.test", "acct-soon", 1, 1_776_816_060);
     fixture.add_account("later@example.test", "acct-later", 2, 4_102_444_800);
     fixture.write_accounts();
 
     cmd()
+        .env("CODEX_AUTH_SYNCD_USAGE_FIXTURE_JSON", usage)
         .args([
             "sync",
             "--dry-run",
@@ -192,8 +187,7 @@ fn install_agent_writes_release_binary_program_arguments() {
     let contents = fs::read_to_string(plist).unwrap();
     assert!(contents.contains("<string>sync</string>"));
     assert!(contents.contains("<string>--apply</string>"));
-    assert!(contents.contains("<string>--usage-source</string>"));
-    assert!(contents.contains("<string>codexbar-oauth</string>"));
+    assert!(!contents.contains("--usage-source"));
     assert!(contents.contains("<integer>42</integer>"));
     assert!(contents.contains("stdout.log"));
     assert!(contents.contains("stderr.log"));
@@ -204,9 +198,13 @@ fn status_json_reports_read_only_state() {
     let fixture = Fixture::new();
     let accounts = fixture.accounts_path();
     let target = fixture.root.path().join("target-auth.json");
-    let usage = fixture.root.path().join("usage.json");
     let plist = fixture.root.path().join("com.ray.codex-auth-syncd.plist");
     let backup = target.with_file_name("target-auth.json.bak.codex-auth-syncd");
+    let usage = usage_fixture(&[
+        ("old@example.test", 80.0, Some(99.0)),
+        ("best@example.test", 99.0, Some(1.0)),
+        ("soon@example.test", 100.0, Some(100.0)),
+    ]);
 
     fixture.add_account("old@example.test", "acct-old", 1, 4_102_444_800);
     fixture.add_account("best@example.test", "acct-best", 2, 4_102_444_800);
@@ -215,19 +213,9 @@ fn status_json_reports_read_only_state() {
     fs::write(&target, auth_json("acct-current", 4_102_444_800)).unwrap();
     let before_target = fs::read(&target).unwrap();
     fs::write(&plist, "plist marker").unwrap();
-    fs::write(
-        &usage,
-        serde_json::to_vec_pretty(&json!({
-            "accounts": {
-                "old@example.test": { "remaining5h": 80, "remaining7d": 99 },
-                "best@example.test": { "remaining5h": 99, "remaining7d": 1 }
-            }
-        }))
-        .unwrap(),
-    )
-    .unwrap();
 
     let output = cmd()
+        .env("CODEX_AUTH_SYNCD_USAGE_FIXTURE_JSON", usage)
         .args([
             "status",
             "--json",
@@ -235,10 +223,6 @@ fn status_json_reports_read_only_state() {
             accounts.to_str().unwrap(),
             "--target",
             target.to_str().unwrap(),
-            "--usage-file",
-            usage.to_str().unwrap(),
-            "--usage-source",
-            "file",
             "--min-token-minutes",
             "15",
             "--now-ms",
@@ -267,7 +251,7 @@ fn status_json_reports_read_only_state() {
     assert_eq!(status["validCandidatesCount"], 2);
     assert!(status["codexRunning"].is_boolean());
     assert_eq!(status["launchAgentInstalled"], true);
-    assert_eq!(status["usageSource"], "file");
+    assert_eq!(status["usageSource"], "codexbar-oauth");
     assert_eq!(fs::read(&target).unwrap(), before_target);
     assert!(!backup.exists());
 }
@@ -335,16 +319,32 @@ fn auth_json(account_id: &str, exp: i64) -> Vec<u8> {
     serde_json::to_vec_pretty(&json!({
         "tokens": {
             "account_id": account_id,
-            "access_token": fake_jwt(exp),
+            "access_token": fake_jwt(account_id, exp),
             "refresh_token": "test-refresh-token"
         }
     }))
     .unwrap()
 }
 
-fn fake_jwt(exp: i64) -> String {
+fn fake_jwt(account_id: &str, exp: i64) -> String {
     use base64::prelude::*;
 
-    let payload = BASE64_URL_SAFE_NO_PAD.encode(format!(r#"{{"exp":{exp}}}"#));
+    let payload = BASE64_URL_SAFE_NO_PAD.encode(format!(r#"{{"exp":{exp},"sub":"{account_id}"}}"#));
     format!("header.{payload}.sig")
+}
+
+fn usage_fixture(rows: &[(&str, f64, Option<f64>)]) -> String {
+    let accounts = rows
+        .iter()
+        .map(|(key, remaining5h, remaining7d)| {
+            (
+                (*key).to_string(),
+                json!({
+                    "remaining5h": remaining5h,
+                    "remaining7d": remaining7d,
+                }),
+            )
+        })
+        .collect::<serde_json::Map<_, _>>();
+    json!({ "accounts": accounts }).to_string()
 }

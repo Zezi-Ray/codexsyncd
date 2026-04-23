@@ -4,15 +4,13 @@ use crate::launch_agent::default_plist_path;
 use crate::processes::has_running_codex_process;
 use crate::selector::select_best_account;
 use crate::sync::{default_target_auth_path, summarize_account, AccountSummary};
-use crate::usage::{load_usage_map, usage_for_account, UsageSource};
+use crate::usage::{load_usage_map, usage_for_account, USAGE_SOURCE_NAME};
 use anyhow::Result;
 use serde::Serialize;
 use std::path::PathBuf;
 
 #[derive(Debug, Clone)]
 pub struct StatusOptions {
-    pub usage_source: UsageSource,
-    pub usage_file: Option<PathBuf>,
     pub accounts_path: Option<PathBuf>,
     pub target_auth_path: Option<PathBuf>,
     pub min_token_ms: i64,
@@ -37,16 +35,8 @@ pub struct StatusResult {
 pub fn status_once(options: StatusOptions) -> Result<StatusResult> {
     let now_ms = options.now_ms.unwrap_or_else(current_time_ms);
     let mut accounts = load_codexbar_accounts(options.accounts_path.as_deref(), now_ms)?;
-    let usage_map = load_usage_map(
-        options.usage_source,
-        options.usage_file.as_deref(),
-        &accounts,
-        now_ms,
-        options.min_token_ms,
-    )?;
-    if options.usage_source == UsageSource::CodexbarOauth {
-        accounts = load_codexbar_accounts(options.accounts_path.as_deref(), now_ms)?;
-    }
+    let usage_map = load_usage_map(&accounts, now_ms, options.min_token_ms)?;
+    accounts = load_codexbar_accounts(options.accounts_path.as_deref(), now_ms)?;
     for account in &mut accounts {
         account.usage = usage_for_account(&usage_map, account);
     }
@@ -71,7 +61,7 @@ pub fn status_once(options: StatusOptions) -> Result<StatusResult> {
         valid_candidates_count: valid_candidates_count(&accounts, now_ms, options.min_token_ms),
         codex_running,
         launch_agent_installed: plist_path.exists(),
-        usage_source: options.usage_source.to_string(),
+        usage_source: USAGE_SOURCE_NAME.to_string(),
     })
 }
 

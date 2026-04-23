@@ -310,12 +310,11 @@ fn status_text_reports_selected_and_account_usages() {
         ])
         .assert()
         .success()
-        .stdout(predicate::str::contains(
-            "current: old@example.test (ct-old)",
-        ))
-        .stdout(predicate::str::contains(
-            "nextApplyAt: 2026-04-23T10:30:00+00:00",
-        ))
+        .stdout(predicate::str::contains("currentTargetAccountId").not())
+        .stdout(predicate::str::contains("current: old@example.test"))
+        .stdout(predicate::str::contains("current: old@example.test (ct-old)").not())
+        .stdout(predicate::str::contains("nextApplyAt: 2026-04-23 "))
+        .stdout(predicate::str::contains("nextApplyAt: 2026-04-23T").not())
         .stdout(predicate::str::contains(
             "selected: best@example.test (t-best)",
         ))

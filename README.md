@@ -196,9 +196,8 @@ codexsyncd install [--interval seconds]
 Example status output:
 
 ```text
-currentTargetAccountId: acct-def456
-current: free@example.test (def456)
-nextApplyAt: 2026-04-23T10:30:00+00:00
+current: free@example.test
+nextApplyAt: 2026-04-23 18:30:00 +08:00
 selected: example@plus.test (abc123)
 selectedUsage: 5h=92 7d=78
 accountUsages:

@@ -7,6 +7,7 @@ mod sync;
 mod usage;
 
 use anyhow::Result;
+use chrono::{DateTime, Local};
 use clap::{Args, Parser, Subcommand};
 use std::path::PathBuf;
 
@@ -219,17 +220,10 @@ fn print_status(result: &status::StatusResult, as_json: bool) -> Result<()> {
         .unwrap_or_else(|| "none".to_string());
 
     println!("targetAuthPath: {}", result.target_auth_path.display());
-    println!(
-        "currentTargetAccountId: {}",
-        result
-            .current_target_account_id
-            .as_deref()
-            .unwrap_or("none")
-    );
     println!("current: {}", format_current_account(result));
     println!(
         "nextApplyAt: {}",
-        result.next_apply_at.as_deref().unwrap_or("unknown")
+        format_optional_time(result.next_apply_at.as_deref())
     );
     println!("selected: {selected}");
     if let Some(account) = result.selected.as_ref() {
@@ -254,17 +248,27 @@ fn print_status(result: &status::StatusResult, as_json: bool) -> Result<()> {
     Ok(())
 }
 
+fn format_optional_time(value: Option<&str>) -> String {
+    value
+        .map(format_time)
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
+fn format_time(value: &str) -> String {
+    DateTime::parse_from_rfc3339(value)
+        .map(|time| {
+            time.with_timezone(&Local)
+                .format("%Y-%m-%d %H:%M:%S %Z")
+                .to_string()
+        })
+        .unwrap_or_else(|_| value.to_string())
+}
+
 fn format_current_account(result: &status::StatusResult) -> String {
     result
         .current
         .as_ref()
-        .map(format_account_label)
-        .or_else(|| {
-            result
-                .current_target_account_id
-                .as_deref()
-                .map(|id| format!("unknown ({})", account_id_suffix(id)))
-        })
+        .map(|account| account.email.as_deref().unwrap_or("unknown").to_string())
         .unwrap_or_else(|| "none".to_string())
 }
 

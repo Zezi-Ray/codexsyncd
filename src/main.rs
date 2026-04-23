@@ -223,6 +223,7 @@ fn print_status(result: &status::StatusResult, as_json: bool) -> Result<()> {
             .as_deref()
             .unwrap_or("none")
     );
+    println!("current: {}", format_current_account(result));
     println!("selected: {selected}");
     if let Some(account) = result.selected.as_ref() {
         println!("selectedUsage: {}", format_usage(account.usage));
@@ -246,17 +247,35 @@ fn print_status(result: &status::StatusResult, as_json: bool) -> Result<()> {
     Ok(())
 }
 
+fn format_current_account(result: &status::StatusResult) -> String {
+    result
+        .current
+        .as_ref()
+        .map(format_account_label)
+        .or_else(|| {
+            result
+                .current_target_account_id
+                .as_deref()
+                .map(|id| format!("unknown ({})", account_id_suffix(id)))
+        })
+        .unwrap_or_else(|| "none".to_string())
+}
+
 fn format_account_label(account: &sync::AccountSummary) -> String {
     let suffix = account
         .account_id
         .as_deref()
-        .map(|id| id.chars().rev().take(6).collect::<String>())
-        .map(|s| s.chars().rev().collect::<String>())
+        .map(account_id_suffix)
         .unwrap_or_default();
     format!(
         "{} ({suffix})",
         account.email.as_deref().unwrap_or("unknown")
     )
+}
+
+fn account_id_suffix(id: &str) -> String {
+    let reversed = id.chars().rev().take(6).collect::<String>();
+    reversed.chars().rev().collect()
 }
 
 fn format_usage(usage: Option<usage::Usage>) -> String {

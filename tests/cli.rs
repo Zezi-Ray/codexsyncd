@@ -211,7 +211,7 @@ fn status_json_reports_read_only_state() {
     fixture.add_account("best@example.test", "acct-best", 2, 4_102_444_800);
     fixture.add_account("soon@example.test", "acct-soon", 3, 1_776_816_060);
     fixture.write_accounts();
-    fs::write(&target, auth_json("acct-current", 4_102_444_800)).unwrap();
+    fs::write(&target, auth_json("acct-old", 4_102_444_800)).unwrap();
     let before_target = fs::read(&target).unwrap();
     fs::write(&plist, "plist marker").unwrap();
 
@@ -242,7 +242,9 @@ fn status_json_reports_read_only_state() {
         status["targetAuthPath"].as_str(),
         Some(target.to_string_lossy().as_ref())
     );
-    assert_eq!(status["currentTargetAccountId"], "acct-current");
+    assert_eq!(status["currentTargetAccountId"], "acct-old");
+    assert_eq!(status["current"]["email"], "old@example.test");
+    assert_eq!(status["current"]["accountId"], "acct-old");
     assert_eq!(status["selected"]["email"], "best@example.test");
     assert_eq!(status["selected"]["usage"]["remaining5h"], 99.0);
     assert_eq!(status["selected"]["usage"]["remaining7d"], 1.0);
@@ -268,7 +270,7 @@ fn status_text_reports_selected_and_account_usages() {
     fixture.add_account("old@example.test", "acct-old", 1, 4_102_444_800);
     fixture.add_account("best@example.test", "acct-best", 2, 4_102_444_800);
     fixture.write_accounts();
-    fs::write(&target, auth_json("acct-current", 4_102_444_800)).unwrap();
+    fs::write(&target, auth_json("acct-old", 4_102_444_800)).unwrap();
 
     cmd()
         .env("CODEX_AUTH_SYNCD_USAGE_FIXTURE_JSON", usage)
@@ -281,6 +283,9 @@ fn status_text_reports_selected_and_account_usages() {
         ])
         .assert()
         .success()
+        .stdout(predicate::str::contains(
+            "current: old@example.test (ct-old)",
+        ))
         .stdout(predicate::str::contains(
             "selected: best@example.test (t-best)",
         ))

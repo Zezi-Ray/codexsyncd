@@ -196,6 +196,8 @@ codexsyncd install [--interval seconds]
 Example status output:
 
 ```text
+currentTargetAccountId: acct-def456
+current: free@example.test (def456)
 selected: example@plus.test (abc123)
 selectedUsage: 5h=92 7d=78
 accountUsages:

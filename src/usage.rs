@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
-const CODEXBAR_OAUTH_CLIENT_ID: &str = "app_EMoamEEZ73f0CkXaXp7hrannt";
+const CODEXBAR_OAUTH_CLIENT_ID: &str = "app_EMoamEEZ73f0CkXaXp7hrann";
 const DEFAULT_USAGE_URL: &str = "https://chatgpt.com/backend-api/wham/usage";
 const DEFAULT_TOKEN_URL: &str = "https://auth.openai.com/oauth/token";
 pub const USAGE_SOURCE_NAME: &str = "codexbar-oauth";
@@ -326,6 +326,11 @@ fn normalize_percent(value: Option<&Value>) -> Option<f64> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn uses_codexbar_oauth_client_id() {
+        assert_eq!(CODEXBAR_OAUTH_CLIENT_ID, "app_EMoamEEZ73f0CkXaXp7hrann");
+    }
 
     #[test]
     fn maps_wham_usage_json_to_remaining_windows() {
